@@ -193,15 +193,77 @@
         await audioEl.play();
         logStatus('Riproduzione avviata');
       } catch (err) {
-        // Se crossOrigin/WebAudio blocca un link esterno senza CORS, riprova senza crossOrigin
         try {
           audioEl.removeAttribute('crossOrigin');
           await audioEl.play();
-          logStatus('Riproduzione avviata (senza filtro volume WebAudio)');
+          logStatus('Riproduzione avviata');
         } catch (err2) {
           logStatus('Errore play: ' + err2.message);
         }
       }
+    }
+
+    async function connectLiveKitRoom() {
+      logStatus('Richiesta token LiveKit...');
+      const tokenRes = await fetch(`${SERVER_URL}/get-livekit-token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roomId: currentRoomId, username: currentUsername })
+      });
+      if (!tokenRes.ok) {
+        throw new Error(`HTTP ${tokenRes.status} su /get-livekit-token`);
+      }
+      const data = await tokenRes.json();
+      if (!data.token || !data.serverUrl) {
+        throw new Error('Token o serverUrl LiveKit mancante');
+      }
+
+      if (lkRoom) {
+        try { await lkRoom.disconnect(); } catch (_) {}
+      }
+
+      lkRoom = new LivekitClient.Room({
+        adaptiveStream: true,
+        dynacast: true
+      });
+
+      lkRoom.on(LivekitClient.RoomEvent.TrackSubscribed, (track) => {
+        if (track.kind === LivekitClient.Track.Kind.Audio) {
+          const el = track.attach();
+          document.body.appendChild(el);
+        }
+      });
+
+      lkRoom.on(LivekitClient.RoomEvent.ActiveSpeakersChanged, (speakers) => {
+        const remoteSpeaking = speakers.some(
+          (s) => s.identity !== lkRoom.localParticipant.identity && s.audioLevel > 0.15
+        );
+        remoteSpeakerActive = remoteSpeaking;
+        evaluateDuckingState();
+      });
+
+      lkRoom.on(LivekitClient.RoomEvent.Disconnected, () => {
+        micEnabled = false;
+        stopLocalMicMonitor();
+        const btn = document.getElementById('micBtn');
+        if (btn) {
+          btn.textContent = '🎙 Attiva microfono';
+          btn.classList.remove('mic-on');
+        }
+        logStatus('LiveKit disconnesso');
+      });
+
+      logStatus('Connessione motore vocale LiveKit...');
+      await lkRoom.connect(data.serverUrl, data.token);
+      logStatus('Connesso a stanza e voce LiveKit');
+    }
+
+    async function ensureLiveKitConnected() {
+      if (lkRoom && lkRoom.state === LivekitClient.ConnectionState.Connected) {
+        return true;
+      }
+      await connectLiveKitRoom();
+      return lkRoom && lkRoom.state === LivekitClient.ConnectionState.Connected;
     }
 
     function formatSec(sec) {
@@ -351,7 +413,6 @@
       if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
       const action = audioEl.paused ? 'PLAY' : 'PAUSE';
       if (!socket || !socket.connected) {
-        // Fallback locale se il socket non è connesso
         if (action === 'PLAY') {
           await safePlayAudio(audioEl.src || DEFAULT_TRACK);
           document.getElementById('playPauseBtn').textContent = '⏸ Pausa per tutti';
@@ -424,25 +485,37 @@
       if (audioCtx && audioCtx.state === 'suspended') {
         await audioCtx.resume();
       }
-      if (!lkRoom) {
-        logStatus('LiveKit non ancora connesso. Rientra nella stanza o attendi.');
-        return;
-      }
+      const btn = document.getElementById('micBtn');
+      const nextState = !micEnabled;
+
       try {
-        micEnabled = !micEnabled;
-        await lkRoom.localParticipant.setMicrophoneEnabled(micEnabled);
-        const btn = document.getElementById('micBtn');
+        if (nextState) {
+          const connected = await ensureLiveKitConnected();
+          if (!connected) {
+            logStatus('Motore vocale non connesso, riprova tra qualche secondo.');
+            return;
+          }
+        }
+        if (!lkRoom) {
+          logStatus('Stanza vocale non inizializzata.');
+          return;
+        }
+
+        await lkRoom.localParticipant.setMicrophoneEnabled(nextState);
+        micEnabled = nextState;
         btn.textContent = micEnabled ? '🎙 Microfono attivo (tocca per mutare)' : '🎙 Attiva microfono';
         btn.classList.toggle('mic-on', micEnabled);
         logStatus(micEnabled ? 'Microfono acceso' : 'Microfono disattivato');
 
         if (micEnabled) {
-          setTimeout(startLocalMicMonitor, 200);
+          setTimeout(startLocalMicMonitor, 250);
         } else {
           stopLocalMicMonitor();
         }
       } catch (err) {
         micEnabled = false;
+        btn.textContent = '🎙 Attiva microfono';
+        btn.classList.remove('mic-on');
         logStatus('Errore microfono: ' + err.message);
       }
     });
@@ -453,15 +526,11 @@
       if (!currentRoomId) return alert('Inserisci un codice stanza.');
 
       ensureAudioGraph();
-      const lobbyStatus = document.getElementById('lobbyStatus');
-      lobbyStatus.textContent = 'Connessione al server in corso...';
-
       document.getElementById('lobby').style.display = 'none';
       document.getElementById('roomView').style.display = 'block';
       document.getElementById('roomLabel').textContent = `Stanza: ${currentRoomId}`;
       logStatus('Collegamento a Socket e LiveKit...');
 
-      // Avvia Socket.io subito in modo indipendente
       socket = io(SERVER_URL);
       socket.on('connect', () => {
         logStatus('Socket connesso');
@@ -502,41 +571,8 @@
         }, delay);
       });
 
-      // Connessione LiveKit separata così non blocca il resto se fallisce
       try {
-        const tokenRes = await fetch(`${SERVER_URL}/get-livekit-token`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ roomId: currentRoomId, username: currentUsername })
-        });
-        const data = await tokenRes.json();
-        if (!data.token || !data.serverUrl) {
-          logStatus('Token LiveKit non ricevuto dal server');
-          return;
-        }
-
-        lkRoom = new LivekitClient.Room({
-          adaptiveStream: true,
-          dynacast: true
-        });
-
-        lkRoom.on(LivekitClient.RoomEvent.TrackSubscribed, (track) => {
-          if (track.kind === LivekitClient.Track.Kind.Audio) {
-            const el = track.attach();
-            document.body.appendChild(el);
-          }
-        });
-
-        lkRoom.on(LivekitClient.RoomEvent.ActiveSpeakersChanged, (speakers) => {
-          const remoteSpeaking = speakers.some(
-            (s) => s.identity !== lkRoom.localParticipant.identity && s.audioLevel > 0.15
-          );
-          remoteSpeakerActive = remoteSpeaking;
-          evaluateDuckingState();
-        });
-
-        await lkRoom.connect(data.serverUrl, data.token);
-        logStatus('Connesso a stanza e voce LiveKit');
+        await connectLiveKitRoom();
       } catch (err) {
         logStatus('Errore LiveKit: ' + err.message);
       }
