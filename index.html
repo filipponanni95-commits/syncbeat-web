@@ -59,6 +59,7 @@
       color: #94a3b8;
       font-size: 13px;
       margin-top: 6px;
+      word-break: break-word;
     }
   </style>
 </head>
@@ -73,6 +74,7 @@
     <input id="roomCode" placeholder="Es. AMICI1" />
 
     <button id="joinBtn">Entra nella stanza</button>
+    <div id="lobbyStatus" class="small"></div>
   </div>
 
   <div id="roomView" style="display: none;">
@@ -106,6 +108,7 @@
       </p>
       <div id="micLevelText" class="small">Livello microfono: 0%</div>
       <button id="micBtn">🎙 Attiva microfono</button>
+      <div id="debugStatus" class="small">Stato: pronto</div>
     </div>
   </div>
 
@@ -115,42 +118,91 @@
     const SERVER_URL = 'https://syncbeat-server-fyxy.onrender.com';
     const DEFAULT_TRACK = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
 
-    // Parametri Auto-Ducking: alza VOICE_THRESHOLD se scatta ancora con rumori di fondo
     const BASE_VOL = 0.85;
     const DUCK_VOL = 0.20;
-    const VOICE_THRESHOLD = 0.06;   // Soglia RMS (0.0 - 1.0): filtra fruscii e rumori lievi
-    const VOICE_HOLD_MS = 140;       // Deve superare la soglia per almeno 140ms per attivarsi
-    const RELEASE_DELAY_MS = 350;    // Attende 350ms dopo che smetti di parlare prima di rialzare
+    const VOICE_THRESHOLD = 0.06;
+    const VOICE_HOLD_MS = 140;
+    const RELEASE_DELAY_MS = 350;
 
-    let socket;
-    let lkRoom;
+    let socket = null;
+    let lkRoom = null;
     let micEnabled = false;
     let clockOffset = 0;
     let currentRoomId = '';
     let currentUsername = '';
     let isSeeking = false;
 
-    // Stato rilevamento voce
     let localVoiceDetected = false;
     let remoteSpeakerActive = false;
     let aboveThresholdSince = null;
     let releaseTimer = null;
     let isDuckingActive = false;
 
-    // Rilevamento volume microfono locale
     let micAnalyser = null;
     let micDataArray = null;
     let micMeterRaf = null;
     let localMicStream = null;
 
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    let audioCtx = null;
+    let gainNode = null;
+    let webAudioConnected = false;
+
     const audioEl = new Audio();
-    audioEl.crossOrigin = 'anonymous';
-    const trackSource = audioCtx.createMediaElementSource(audioEl);
-    const gainNode = audioCtx.createGain();
-    gainNode.gain.value = BASE_VOL;
-    trackSource.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
+    audioEl.playsInline = true;
+
+    function logStatus(msg) {
+      const el = document.getElementById('debugStatus');
+      if (el) el.textContent = `Stato: ${msg}`;
+    }
+
+    function ensureAudioGraph() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      if (!webAudioConnected) {
+        try {
+          const trackSource = audioCtx.createMediaElementSource(audioEl);
+          gainNode = audioCtx.createGain();
+          gainNode.gain.value = BASE_VOL;
+          trackSource.connect(gainNode);
+          gainNode.connect(audioCtx.destination);
+          webAudioConnected = true;
+        } catch (err) {
+          logStatus('WebAudio fallback attivo: ' + err.message);
+        }
+      }
+    }
+
+    async function safePlayAudio(url) {
+      ensureAudioGraph();
+      if (audioCtx && audioCtx.state === 'suspended') {
+        await audioCtx.resume();
+      }
+      if (url && audioEl.src !== url) {
+        audioEl.src = url;
+        audioEl.load();
+      } else if (!audioEl.src) {
+        audioEl.src = DEFAULT_TRACK;
+        audioEl.load();
+      }
+      try {
+        await audioEl.play();
+        logStatus('Riproduzione avviata');
+      } catch (err) {
+        // Se crossOrigin/WebAudio blocca un link esterno senza CORS, riprova senza crossOrigin
+        try {
+          audioEl.removeAttribute('crossOrigin');
+          await audioEl.play();
+          logStatus('Riproduzione avviata (senza filtro volume WebAudio)');
+        } catch (err2) {
+          logStatus('Errore play: ' + err2.message);
+        }
+      }
+    }
 
     function formatSec(sec) {
       if (!isFinite(sec) || sec < 0) return '0:00';
@@ -162,8 +214,12 @@
     function applyGainDucking(active) {
       if (isDuckingActive === active) return;
       isDuckingActive = active;
-      const target = active ? DUCK_VOL : BASE_VOL;
-      gainNode.gain.setTargetAtTime(target, audioCtx.currentTime, 0.08);
+      if (gainNode && audioCtx) {
+        const target = active ? DUCK_VOL : BASE_VOL;
+        gainNode.gain.setTargetAtTime(target, audioCtx.currentTime, 0.08);
+      } else {
+        audioEl.volume = active ? DUCK_VOL : BASE_VOL;
+      }
       document.getElementById('duckStatus').textContent = active
         ? '🔉 Musica abbassata (voce rilevata)'
         : '🎵 Volume musica normale';
@@ -171,7 +227,6 @@
 
     function evaluateDuckingState() {
       const wantsDuck = localVoiceDetected || remoteSpeakerActive;
-
       if (wantsDuck) {
         if (releaseTimer) {
           clearTimeout(releaseTimer);
@@ -192,26 +247,28 @@
 
     function startLocalMicMonitor() {
       stopLocalMicMonitor();
-      if (!lkRoom || !lkRoom.localParticipant) return;
+      if (!lkRoom || !lkRoom.localParticipant || !audioCtx) return;
 
       const pub = Array.from(lkRoom.localParticipant.audioTrackPublications.values())[0];
       const mediaStreamTrack = pub && pub.track ? pub.track.mediaStreamTrack : null;
       if (!mediaStreamTrack) return;
 
-      localMicStream = new MediaStream([mediaStreamTrack]);
-      const micSource = audioCtx.createMediaStreamSource(localMicStream);
-      micAnalyser = audioCtx.createAnalyser();
-      micAnalyser.fftSize = 512;
-      micAnalyser.smoothingTimeConstant = 0.75;
-      micSource.connect(micAnalyser);
-
-      micDataArray = new Uint8Array(micAnalyser.fftSize);
+      try {
+        localMicStream = new MediaStream([mediaStreamTrack]);
+        const micSource = audioCtx.createMediaStreamSource(localMicStream);
+        micAnalyser = audioCtx.createAnalyser();
+        micAnalyser.fftSize = 512;
+        micAnalyser.smoothingTimeConstant = 0.75;
+        micSource.connect(micAnalyser);
+        micDataArray = new Uint8Array(micAnalyser.fftSize);
+      } catch (e) {
+        return;
+      }
 
       const tick = () => {
         if (!micEnabled || !micAnalyser) {
           localVoiceDetected = false;
           aboveThresholdSince = null;
-          document.getElementById('micLevelText').textContent = 'Livello microfono: 0% (mutato)';
           evaluateDuckingState();
           return;
         }
@@ -229,12 +286,8 @@
 
         const now = performance.now();
         if (rms >= VOICE_THRESHOLD) {
-          if (aboveThresholdSince === null) {
-            aboveThresholdSince = now;
-          }
-          if (now - aboveThresholdSince >= VOICE_HOLD_MS) {
-            localVoiceDetected = true;
-          }
+          if (aboveThresholdSince === null) aboveThresholdSince = now;
+          if (now - aboveThresholdSince >= VOICE_HOLD_MS) localVoiceDetected = true;
         } else {
           aboveThresholdSince = null;
           localVoiceDetected = false;
@@ -269,7 +322,7 @@
     seekBar.addEventListener('input', () => { isSeeking = true; });
     seekBar.addEventListener('change', () => {
       isSeeking = false;
-      if (!audioEl.duration) return;
+      if (!audioEl.duration || !socket) return;
       const targetSec = (seekBar.value / 100) * audioEl.duration;
       const action = audioEl.paused ? 'PAUSE' : 'PLAY';
       socket.emit('playback_command', {
@@ -281,23 +334,33 @@
     });
 
     document.getElementById('localPlayPauseBtn').addEventListener('click', async () => {
-      if (audioCtx.state === 'suspended') await audioCtx.resume();
-      if (!audioEl.src) {
-        audioEl.src = DEFAULT_TRACK;
-      }
+      ensureAudioGraph();
       const btn = document.getElementById('localPlayPauseBtn');
       if (audioEl.paused) {
-        await audioEl.play();
+        await safePlayAudio(audioEl.src || DEFAULT_TRACK);
         btn.textContent = '⏸ Pausa solo per me';
       } else {
         audioEl.pause();
         btn.textContent = '🎧 Play / Pausa solo per me';
+        logStatus('In pausa');
       }
     });
 
     document.getElementById('playPauseBtn').addEventListener('click', async () => {
-      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      ensureAudioGraph();
+      if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
       const action = audioEl.paused ? 'PLAY' : 'PAUSE';
+      if (!socket || !socket.connected) {
+        // Fallback locale se il socket non è connesso
+        if (action === 'PLAY') {
+          await safePlayAudio(audioEl.src || DEFAULT_TRACK);
+          document.getElementById('playPauseBtn').textContent = '⏸ Pausa per tutti';
+        } else {
+          audioEl.pause();
+          document.getElementById('playPauseBtn').textContent = '▶️ Play sincronizzato';
+        }
+        return;
+      }
       socket.emit('playback_command', {
         roomId: currentRoomId,
         action,
@@ -309,8 +372,14 @@
     document.getElementById('playUrlBtn').addEventListener('click', async () => {
       const url = document.getElementById('audioUrlInput').value.trim();
       if (!url) return alert('Inserisci un link audio diretto.');
-      if (audioCtx.state === 'suspended') await audioCtx.resume();
-      document.getElementById('trackTitle').textContent = decodeURIComponent(url.split('/').pop().split('?')[0] || 'Traccia da link');
+      ensureAudioGraph();
+      document.getElementById('trackTitle').textContent =
+        decodeURIComponent(url.split('/').pop().split('?')[0] || 'Traccia da link');
+
+      if (!socket || !socket.connected) {
+        await safePlayAudio(url);
+        return;
+      }
       socket.emit('playback_command', {
         roomId: currentRoomId,
         action: 'PLAY',
@@ -322,38 +391,59 @@
     document.getElementById('fileInput').addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      const formData = new FormData();
-      formData.append('audio', file);
-
-      const res = await fetch(`${SERVER_URL}/upload-track`, {
-        method: 'POST',
-        body: formData
-      });
-      const data = await res.json();
-      if (data.trackUrl) {
-        document.getElementById('trackTitle').textContent = data.title;
-        socket.emit('playback_command', {
-          roomId: currentRoomId,
-          action: 'PLAY',
-          trackUrl: data.trackUrl,
-          trackPosition: 0
+      ensureAudioGraph();
+      logStatus('Caricamento file...');
+      try {
+        const formData = new FormData();
+        formData.append('audio', file);
+        const res = await fetch(`${SERVER_URL}/upload-track`, {
+          method: 'POST',
+          body: formData
         });
+        const data = await res.json();
+        if (data.trackUrl) {
+          document.getElementById('trackTitle').textContent = data.title || file.name;
+          if (socket && socket.connected) {
+            socket.emit('playback_command', {
+              roomId: currentRoomId,
+              action: 'PLAY',
+              trackUrl: data.trackUrl,
+              trackPosition: 0
+            });
+          } else {
+            await safePlayAudio(data.trackUrl);
+          }
+        }
+      } catch (err) {
+        logStatus('Errore upload: ' + err.message);
       }
     });
 
     document.getElementById('micBtn').addEventListener('click', async () => {
-      if (!lkRoom) return;
-      if (audioCtx.state === 'suspended') await audioCtx.resume();
-      micEnabled = !micEnabled;
-      await lkRoom.localParticipant.setMicrophoneEnabled(micEnabled);
-      const btn = document.getElementById('micBtn');
-      btn.textContent = micEnabled ? '🎙 Microfono attivo (tocca per mutare)' : '🎙 Attiva microfono';
-      btn.classList.toggle('mic-on', micEnabled);
+      ensureAudioGraph();
+      if (audioCtx && audioCtx.state === 'suspended') {
+        await audioCtx.resume();
+      }
+      if (!lkRoom) {
+        logStatus('LiveKit non ancora connesso. Rientra nella stanza o attendi.');
+        return;
+      }
+      try {
+        micEnabled = !micEnabled;
+        await lkRoom.localParticipant.setMicrophoneEnabled(micEnabled);
+        const btn = document.getElementById('micBtn');
+        btn.textContent = micEnabled ? '🎙 Microfono attivo (tocca per mutare)' : '🎙 Attiva microfono';
+        btn.classList.toggle('mic-on', micEnabled);
+        logStatus(micEnabled ? 'Microfono acceso' : 'Microfono disattivato');
 
-      if (micEnabled) {
-        setTimeout(startLocalMicMonitor, 150);
-      } else {
-        stopLocalMicMonitor();
+        if (micEnabled) {
+          setTimeout(startLocalMicMonitor, 200);
+        } else {
+          stopLocalMicMonitor();
+        }
+      } catch (err) {
+        micEnabled = false;
+        logStatus('Errore microfono: ' + err.message);
       }
     });
 
@@ -362,41 +452,19 @@
       currentRoomId = (document.getElementById('roomCode').value || '').trim().toUpperCase();
       if (!currentRoomId) return alert('Inserisci un codice stanza.');
 
+      ensureAudioGraph();
+      const lobbyStatus = document.getElementById('lobbyStatus');
+      lobbyStatus.textContent = 'Connessione al server in corso...';
+
       document.getElementById('lobby').style.display = 'none';
       document.getElementById('roomView').style.display = 'block';
       document.getElementById('roomLabel').textContent = `Stanza: ${currentRoomId}`;
+      logStatus('Collegamento a Socket e LiveKit...');
 
-      const tokenRes = await fetch(`${SERVER_URL}/get-livekit-token`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ roomId: currentRoomId, username: currentUsername })
-      });
-      const { token, serverUrl } = await tokenRes.json();
-
-      lkRoom = new LivekitClient.Room({
-        adaptiveStream: true,
-        dynacast: true
-      });
-
-      lkRoom.on(LivekitClient.RoomEvent.TrackSubscribed, (track) => {
-        if (track.kind === LivekitClient.Track.Kind.Audio) {
-          const el = track.attach();
-          document.body.appendChild(el);
-        }
-      });
-
-      lkRoom.on(LivekitClient.RoomEvent.ActiveSpeakersChanged, (speakers) => {
-        const remoteSpeaking = speakers.some(
-          (s) => s.identity !== lkRoom.localParticipant.identity && s.audioLevel > 0.15
-        );
-        remoteSpeakerActive = remoteSpeaking;
-        evaluateDuckingState();
-      });
-
-      await lkRoom.connect(serverUrl, token);
-
+      // Avvia Socket.io subito in modo indipendente
       socket = io(SERVER_URL);
       socket.on('connect', () => {
+        logStatus('Socket connesso');
         const t0 = Date.now();
         socket.emit('sync_time', t0, ({ clientSentTime, serverTime }) => {
           const t1 = Date.now();
@@ -406,20 +474,26 @@
         socket.emit('join_room', { roomId: currentRoomId, username: currentUsername });
       });
 
+      socket.on('connect_error', (err) => {
+        logStatus('Errore Socket: ' + err.message);
+      });
+
       socket.on('users_update', (users) => {
         document.getElementById('usersList').textContent =
           'Partecipanti: ' + users.map(u => u.username).join(', ');
       });
 
-      socket.on('sync_playback', ({ action, trackUrl, trackPosition, executeAtServerTime }) => {
+      socket.on('sync_playback', async ({ action, trackUrl, trackPosition, executeAtServerTime }) => {
         const delay = Math.max(0, executeAtServerTime - (Date.now() + clockOffset));
         setTimeout(async () => {
-          if (audioEl.src !== trackUrl) {
+          if (trackUrl && audioEl.src !== trackUrl) {
             audioEl.src = trackUrl;
           }
-          audioEl.currentTime = trackPosition || 0;
+          if (typeof trackPosition === 'number') {
+            audioEl.currentTime = trackPosition;
+          }
           if (action === 'PLAY') {
-            await audioEl.play();
+            await safePlayAudio(trackUrl || audioEl.src || DEFAULT_TRACK);
             document.getElementById('playPauseBtn').textContent = '⏸ Pausa per tutti';
           } else {
             audioEl.pause();
@@ -427,6 +501,45 @@
           }
         }, delay);
       });
+
+      // Connessione LiveKit separata così non blocca il resto se fallisce
+      try {
+        const tokenRes = await fetch(`${SERVER_URL}/get-livekit-token`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ roomId: currentRoomId, username: currentUsername })
+        });
+        const data = await tokenRes.json();
+        if (!data.token || !data.serverUrl) {
+          logStatus('Token LiveKit non ricevuto dal server');
+          return;
+        }
+
+        lkRoom = new LivekitClient.Room({
+          adaptiveStream: true,
+          dynacast: true
+        });
+
+        lkRoom.on(LivekitClient.RoomEvent.TrackSubscribed, (track) => {
+          if (track.kind === LivekitClient.Track.Kind.Audio) {
+            const el = track.attach();
+            document.body.appendChild(el);
+          }
+        });
+
+        lkRoom.on(LivekitClient.RoomEvent.ActiveSpeakersChanged, (speakers) => {
+          const remoteSpeaking = speakers.some(
+            (s) => s.identity !== lkRoom.localParticipant.identity && s.audioLevel > 0.15
+          );
+          remoteSpeakerActive = remoteSpeaking;
+          evaluateDuckingState();
+        });
+
+        await lkRoom.connect(data.serverUrl, data.token);
+        logStatus('Connesso a stanza e voce LiveKit');
+      } catch (err) {
+        logStatus('Errore LiveKit: ' + err.message);
+      }
     });
   </script>
 </body>
