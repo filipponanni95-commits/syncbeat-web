@@ -38,6 +38,9 @@
       font-weight: bold;
       cursor: pointer;
     }
+    button.secondary {
+      background: #334155;
+    }
     button.mic-on {
       background: #10b981;
     }
@@ -89,6 +92,7 @@
 
       <div id="duckStatus" class="status">🎵 Volume musica normale</div>
 
+      <button id="localPlayPauseBtn" class="secondary">🎧 Play / Pausa solo per me</button>
       <button id="playPauseBtn">▶️ Play sincronizzato</button>
       <input id="audioUrlInput" placeholder="Incolla link diretto .mp3 / .wav..." />
       <button id="playUrlBtn">🔗 Avvia link per tutti</button>
@@ -276,6 +280,21 @@
       });
     });
 
+    document.getElementById('localPlayPauseBtn').addEventListener('click', async () => {
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      if (!audioEl.src) {
+        audioEl.src = DEFAULT_TRACK;
+      }
+      const btn = document.getElementById('localPlayPauseBtn');
+      if (audioEl.paused) {
+        await audioEl.play();
+        btn.textContent = '⏸ Pausa solo per me';
+      } else {
+        audioEl.pause();
+        btn.textContent = '🎧 Play / Pausa solo per me';
+      }
+    });
+
     document.getElementById('playPauseBtn').addEventListener('click', async () => {
       if (audioCtx.state === 'suspended') await audioCtx.resume();
       const action = audioEl.paused ? 'PLAY' : 'PAUSE';
@@ -367,7 +386,6 @@
       });
 
       lkRoom.on(LivekitClient.RoomEvent.ActiveSpeakersChanged, (speakers) => {
-        // Ignora il partecipante locale (gestito con soglia RMS) e considera chi parla a distanza
         const remoteSpeaking = speakers.some(
           (s) => s.identity !== lkRoom.localParticipant.identity && s.audioLevel > 0.15
         );
