@@ -85,6 +85,8 @@
       <div id="duckStatus" class="status">🎵 Volume musica normale</div>
 
       <button id="playPauseBtn">▶️ Play sincronizzato</button>
+      <input id="audioUrlInput" placeholder="Incolla link diretto .mp3 / .wav..." />
+      <button id="playUrlBtn">🔗 Avvia link per tutti</button>
       <input id="fileInput" type="file" accept="*/*" />
     </div>
 
@@ -169,6 +171,19 @@
         action,
         trackUrl: audioEl.src || DEFAULT_TRACK,
         trackPosition: audioEl.currentTime || 0
+      });
+    });
+
+    document.getElementById('playUrlBtn').addEventListener('click', async () => {
+      const url = document.getElementById('audioUrlInput').value.trim();
+      if (!url) return alert('Inserisci un link audio diretto.');
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      document.getElementById('trackTitle').textContent = decodeURIComponent(url.split('/').pop().split('?')[0] || 'Traccia da link');
+      socket.emit('playback_command', {
+        roomId: currentRoomId,
+        action: 'PLAY',
+        trackUrl: url,
+        trackPosition: 0
       });
     });
 
