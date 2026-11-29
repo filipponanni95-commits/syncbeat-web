@@ -52,6 +52,11 @@
       margin: 12px 0;
       font-size: 14px;
     }
+    .small {
+      color: #94a3b8;
+      font-size: 13px;
+      margin-top: 6px;
+    }
   </style>
 </head>
 <body>
@@ -92,9 +97,10 @@
 
     <div class="card">
       <h3>Voce e Auto-Ducking</h3>
-      <p style="color:#94a3b8; font-size:14px;">
-        Usa le cuffie per evitare l'eco. Quando parli, la musica si abbassa in automatico.
+      <p class="small">
+        Usa le cuffie per evitare l'eco. La musica si abbassa solo quando rileva voce decisa (non piccoli rumori).
       </p>
+      <div id="micLevelText" class="small">Livello microfono: 0%</div>
       <button id="micBtn">🎙 Attiva microfono</button>
     </div>
   </div>
@@ -103,8 +109,14 @@
   <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
   <script>
     const SERVER_URL = 'https://syncbeat-server-fyxy.onrender.com';
-
     const DEFAULT_TRACK = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
+
+    // Parametri Auto-Ducking: alza VOICE_THRESHOLD se scatta ancora con rumori di fondo
+    const BASE_VOL = 0.85;
+    const DUCK_VOL = 0.20;
+    const VOICE_THRESHOLD = 0.06;   // Soglia RMS (0.0 - 1.0): filtra fruscii e rumori lievi
+    const VOICE_HOLD_MS = 140;       // Deve superare la soglia per almeno 140ms per attivarsi
+    const RELEASE_DELAY_MS = 350;    // Attende 350ms dopo che smetti di parlare prima di rialzare
 
     let socket;
     let lkRoom;
@@ -114,17 +126,27 @@
     let currentUsername = '';
     let isSeeking = false;
 
+    // Stato rilevamento voce
+    let localVoiceDetected = false;
+    let remoteSpeakerActive = false;
+    let aboveThresholdSince = null;
+    let releaseTimer = null;
+    let isDuckingActive = false;
+
+    // Rilevamento volume microfono locale
+    let micAnalyser = null;
+    let micDataArray = null;
+    let micMeterRaf = null;
+    let localMicStream = null;
+
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const audioEl = new Audio();
     audioEl.crossOrigin = 'anonymous';
     const trackSource = audioCtx.createMediaElementSource(audioEl);
     const gainNode = audioCtx.createGain();
-    gainNode.gain.value = 0.85;
+    gainNode.gain.value = BASE_VOL;
     trackSource.connect(gainNode);
     gainNode.connect(audioCtx.destination);
-
-    const BASE_VOL = 0.85;
-    const DUCK_VOL = 0.20;
 
     function formatSec(sec) {
       if (!isFinite(sec) || sec < 0) return '0:00';
@@ -133,12 +155,103 @@
       return `${m}:${s < 10 ? '0' : ''}${s}`;
     }
 
-    function setDucking(active) {
+    function applyGainDucking(active) {
+      if (isDuckingActive === active) return;
+      isDuckingActive = active;
       const target = active ? DUCK_VOL : BASE_VOL;
       gainNode.gain.setTargetAtTime(target, audioCtx.currentTime, 0.08);
       document.getElementById('duckStatus').textContent = active
-        ? '🔉 Musica abbassata (qualcuno sta parlando)'
+        ? '🔉 Musica abbassata (voce rilevata)'
         : '🎵 Volume musica normale';
+    }
+
+    function evaluateDuckingState() {
+      const wantsDuck = localVoiceDetected || remoteSpeakerActive;
+
+      if (wantsDuck) {
+        if (releaseTimer) {
+          clearTimeout(releaseTimer);
+          releaseTimer = null;
+        }
+        applyGainDucking(true);
+      } else {
+        if (!releaseTimer && isDuckingActive) {
+          releaseTimer = setTimeout(() => {
+            releaseTimer = null;
+            if (!localVoiceDetected && !remoteSpeakerActive) {
+              applyGainDucking(false);
+            }
+          }, RELEASE_DELAY_MS);
+        }
+      }
+    }
+
+    function startLocalMicMonitor() {
+      stopLocalMicMonitor();
+      if (!lkRoom || !lkRoom.localParticipant) return;
+
+      const pub = Array.from(lkRoom.localParticipant.audioTrackPublications.values())[0];
+      const mediaStreamTrack = pub && pub.track ? pub.track.mediaStreamTrack : null;
+      if (!mediaStreamTrack) return;
+
+      localMicStream = new MediaStream([mediaStreamTrack]);
+      const micSource = audioCtx.createMediaStreamSource(localMicStream);
+      micAnalyser = audioCtx.createAnalyser();
+      micAnalyser.fftSize = 512;
+      micAnalyser.smoothingTimeConstant = 0.75;
+      micSource.connect(micAnalyser);
+
+      micDataArray = new Uint8Array(micAnalyser.fftSize);
+
+      const tick = () => {
+        if (!micEnabled || !micAnalyser) {
+          localVoiceDetected = false;
+          aboveThresholdSince = null;
+          document.getElementById('micLevelText').textContent = 'Livello microfono: 0% (mutato)';
+          evaluateDuckingState();
+          return;
+        }
+
+        micAnalyser.getByteTimeDomainData(micDataArray);
+        let sumSquares = 0;
+        for (let i = 0; i < micDataArray.length; i++) {
+          const norm = (micDataArray[i] - 128) / 128;
+          sumSquares += norm * norm;
+        }
+        const rms = Math.sqrt(sumSquares / micDataArray.length);
+        const pct = Math.min(100, Math.round(rms * 300));
+        document.getElementById('micLevelText').textContent =
+          `Livello microfono: ${pct}% (soglia voce: ${Math.round(VOICE_THRESHOLD * 300)}%)`;
+
+        const now = performance.now();
+        if (rms >= VOICE_THRESHOLD) {
+          if (aboveThresholdSince === null) {
+            aboveThresholdSince = now;
+          }
+          if (now - aboveThresholdSince >= VOICE_HOLD_MS) {
+            localVoiceDetected = true;
+          }
+        } else {
+          aboveThresholdSince = null;
+          localVoiceDetected = false;
+        }
+
+        evaluateDuckingState();
+        micMeterRaf = requestAnimationFrame(tick);
+      };
+
+      micMeterRaf = requestAnimationFrame(tick);
+    }
+
+    function stopLocalMicMonitor() {
+      if (micMeterRaf) {
+        cancelAnimationFrame(micMeterRaf);
+        micMeterRaf = null;
+      }
+      localVoiceDetected = false;
+      aboveThresholdSince = null;
+      document.getElementById('micLevelText').textContent = 'Livello microfono: 0%';
+      evaluateDuckingState();
     }
 
     audioEl.addEventListener('timeupdate', () => {
@@ -217,6 +330,12 @@
       const btn = document.getElementById('micBtn');
       btn.textContent = micEnabled ? '🎙 Microfono attivo (tocca per mutare)' : '🎙 Attiva microfono';
       btn.classList.toggle('mic-on', micEnabled);
+
+      if (micEnabled) {
+        setTimeout(startLocalMicMonitor, 150);
+      } else {
+        stopLocalMicMonitor();
+      }
     });
 
     document.getElementById('joinBtn').addEventListener('click', async () => {
@@ -248,8 +367,12 @@
       });
 
       lkRoom.on(LivekitClient.RoomEvent.ActiveSpeakersChanged, (speakers) => {
-        const someoneSpeaking = speakers.length > 0;
-        setDucking(someoneSpeaking);
+        // Ignora il partecipante locale (gestito con soglia RMS) e considera chi parla a distanza
+        const remoteSpeaking = speakers.some(
+          (s) => s.identity !== lkRoom.localParticipant.identity && s.audioLevel > 0.15
+        );
+        remoteSpeakerActive = remoteSpeaking;
+        evaluateDuckingState();
       });
 
       await lkRoom.connect(serverUrl, token);
