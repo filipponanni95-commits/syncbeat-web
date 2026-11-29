@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SyncBeat Web</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      margin: 0;
+      padding: 20px;
+    }
+    .card {
+      background: #1e293b;
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    input, button {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 14px;
+      border-radius: 10px;
+      border: none;
+      font-size: 16px;
+      margin-top: 8px;
+    }
+    input {
+      background: #0f172a;
+      color: #fff;
+      border: 1px solid #334155;
+    }
+    button {
+      background: #6366f1;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button.mic-on {
+      background: #10b981;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .status {
+      color: #38bdf8;
+      margin: 12px 0;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎧 SyncBeat Web</h1>
+
+  <div id="lobby" class="card">
+    <label for="username">Il tuo nome</label>
+    <input id="username" placeholder="Es. Marco" />
+
+    <label for="roomCode">Codice stanza</label>
+    <input id="roomCode" placeholder="Es. AMICI1" />
+
+    <button id="joinBtn">Entra nella stanza</button>
+  </div>
+
+  <div id="roomView" style="display: none;">
+    <div class="card">
+      <div class="row">
+        <strong id="roomLabel">Stanza</strong>
+        <span id="syncLabel">Sync: 0ms</span>
+      </div>
+      <div id="usersList" class="status">In attesa di altri utenti...</div>
+
+      <h2 id="trackTitle">Chill Lo-Fi Vibes</h2>
+      <input id="seekBar" type="range" min="0" max="100" value="0" />
+      <div class="row">
+        <span id="currentTime">0:00</span>
+        <span id="totalTime">0:00</span>
+      </div>
+
+      <div id="duckStatus" class="status">🎵 Volume musica normale</div>
+
+      <button id="playPauseBtn">▶️ Play sincronizzato</button>
+      <input id="fileInput" type="file" accept="*/*" />
+    </div>
+
+    <div class="card">
+      <h3>Voce e Auto-Ducking</h3>
+      <p style="color:#94a3b8; font-size:14px;">
+        Usa le cuffie per evitare l'eco. Quando parli, la musica si abbassa in automatico.
+      </p>
+      <button id="micBtn">🎙 Attiva microfono</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.socket.io/4.8.0/socket.io.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
+  <script>
+    const SERVER_URL = 'https://syncbeat-server-fyxy.onrender.com';
+
+    const DEFAULT_TRACK = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
+
+    let socket;
+    let lkRoom;
+    let micEnabled = false;
+    let clockOffset = 0;
+    let currentRoomId = '';
+    let currentUsername = '';
+    let isSeeking = false;
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const audioEl = new Audio();
+    audioEl.crossOrigin = 'anonymous';
+    const trackSource = audioCtx.createMediaElementSource(audioEl);
+    const gainNode = audioCtx.createGain();
+    gainNode.gain.value = 0.85;
+    trackSource.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    const BASE_VOL = 0.85;
+    const DUCK_VOL = 0.20;
+
+    function formatSec(sec) {
+      if (!isFinite(sec) || sec < 0) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function setDucking(active) {
+      const target = active ? DUCK_VOL : BASE_VOL;
+      gainNode.gain.setTargetAtTime(target, audioCtx.currentTime, 0.08);
+      document.getElementById('duckStatus').textContent = active
+        ? '🔉 Musica abbassata (qualcuno sta parlando)'
+        : '🎵 Volume musica normale';
+    }
+
+    audioEl.addEventListener('timeupdate', () => {
+      if (isSeeking || !audioEl.duration) return;
+      document.getElementById('seekBar').value = (audioEl.currentTime / audioEl.duration) * 100;
+      document.getElementById('currentTime').textContent = formatSec(audioEl.currentTime);
+      document.getElementById('totalTime').textContent = formatSec(audioEl.duration);
+    });
+
+    const seekBar = document.getElementById('seekBar');
+    seekBar.addEventListener('input', () => { isSeeking = true; });
+    seekBar.addEventListener('change', () => {
+      isSeeking = false;
+      if (!audioEl.duration) return;
+      const targetSec = (seekBar.value / 100) * audioEl.duration;
+      const action = audioEl.paused ? 'PAUSE' : 'PLAY';
+      socket.emit('playback_command', {
+        roomId: currentRoomId,
+        action,
+        trackUrl: audioEl.src || DEFAULT_TRACK,
+        trackPosition: targetSec
+      });
+    });
+
+    document.getElementById('playPauseBtn').addEventListener('click', async () => {
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      const action = audioEl.paused ? 'PLAY' : 'PAUSE';
+      socket.emit('playback_command', {
+        roomId: currentRoomId,
+        action,
+        trackUrl: audioEl.src || DEFAULT_TRACK,
+        trackPosition: audioEl.currentTime || 0
+      });
+    });
+
+    document.getElementById('fileInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const formData = new FormData();
+      formData.append('audio', file);
+
+      const res = await fetch(`${SERVER_URL}/upload-track`, {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      if (data.trackUrl) {
+        document.getElementById('trackTitle').textContent = data.title;
+        socket.emit('playback_command', {
+          roomId: currentRoomId,
+          action: 'PLAY',
+          trackUrl: data.trackUrl,
+          trackPosition: 0
+        });
+      }
+    });
+
+    document.getElementById('micBtn').addEventListener('click', async () => {
+      if (!lkRoom) return;
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      micEnabled = !micEnabled;
+      await lkRoom.localParticipant.setMicrophoneEnabled(micEnabled);
+      const btn = document.getElementById('micBtn');
+      btn.textContent = micEnabled ? '🎙 Microfono attivo (tocca per mutare)' : '🎙 Attiva microfono';
+      btn.classList.toggle('mic-on', micEnabled);
+    });
+
+    document.getElementById('joinBtn').addEventListener('click', async () => {
+      currentUsername = (document.getElementById('username').value || 'Ospite').trim();
+      currentRoomId = (document.getElementById('roomCode').value || '').trim().toUpperCase();
+      if (!currentRoomId) return alert('Inserisci un codice stanza.');
+
+      document.getElementById('lobby').style.display = 'none';
+      document.getElementById('roomView').style.display = 'block';
+      document.getElementById('roomLabel').textContent = `Stanza: ${currentRoomId}`;
+
+      const tokenRes = await fetch(`${SERVER_URL}/get-livekit-token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roomId: currentRoomId, username: currentUsername })
+      });
+      const { token, serverUrl } = await tokenRes.json();
+
+      lkRoom = new LivekitClient.Room({
+        adaptiveStream: true,
+        dynacast: true
+      });
+
+      lkRoom.on(LivekitClient.RoomEvent.TrackSubscribed, (track) => {
+        if (track.kind === LivekitClient.Track.Kind.Audio) {
+          const el = track.attach();
+          document.body.appendChild(el);
+        }
+      });
+
+      lkRoom.on(LivekitClient.RoomEvent.ActiveSpeakersChanged, (speakers) => {
+        const someoneSpeaking = speakers.length > 0;
+        setDucking(someoneSpeaking);
+      });
+
+      await lkRoom.connect(serverUrl, token);
+
+      socket = io(SERVER_URL);
+      socket.on('connect', () => {
+        const t0 = Date.now();
+        socket.emit('sync_time', t0, ({ clientSentTime, serverTime }) => {
+          const t1 = Date.now();
+          clockOffset = Math.round((serverTime + (t1 - clientSentTime) / 2) - t1);
+          document.getElementById('syncLabel').textContent = `Sync: ${clockOffset}ms`;
+        });
+        socket.emit('join_room', { roomId: currentRoomId, username: currentUsername });
+      });
+
+      socket.on('users_update', (users) => {
+        document.getElementById('usersList').textContent =
+          'Partecipanti: ' + users.map(u => u.username).join(', ');
+      });
+
+      socket.on('sync_playback', ({ action, trackUrl, trackPosition, executeAtServerTime }) => {
+        const delay = Math.max(0, executeAtServerTime - (Date.now() + clockOffset));
+        setTimeout(async () => {
+          if (audioEl.src !== trackUrl) {
+            audioEl.src = trackUrl;
+          }
+          audioEl.currentTime = trackPosition || 0;
+          if (action === 'PLAY') {
+            await audioEl.play();
+            document.getElementById('playPauseBtn').textContent = '⏸ Pausa per tutti';
+          } else {
+            audioEl.pause();
+            document.getElementById('playPauseBtn').textContent = '▶️ Play sincronizzato';
+          }
+        }, delay);
+      });
+    });
+  </script>
+</body>
+</html>
