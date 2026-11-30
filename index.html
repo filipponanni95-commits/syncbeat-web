@@ -138,68 +138,43 @@
     let releaseTimer = null;
     let isDuckingActive = false;
 
+    let micAudioCtx = null;
     let micAnalyser = null;
     let micDataArray = null;
     let micMeterRaf = null;
     let localMicStream = null;
 
-    let audioCtx = null;
-    let gainNode = null;
-    let webAudioConnected = false;
-
     const audioEl = new Audio();
     audioEl.playsInline = true;
+    audioEl.volume = BASE_VOL;
 
     function logStatus(msg) {
       const el = document.getElementById('debugStatus');
       if (el) el.textContent = `Stato: ${msg}`;
     }
 
-    function ensureAudioGraph() {
-      if (!audioCtx) {
+    async function ensureMicAudioCtx() {
+      if (!micAudioCtx) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
-        audioCtx = new Ctx();
+        micAudioCtx = new Ctx();
       }
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
-      }
-      if (!webAudioConnected) {
-        try {
-          const trackSource = audioCtx.createMediaElementSource(audioEl);
-          gainNode = audioCtx.createGain();
-          gainNode.gain.value = BASE_VOL;
-          trackSource.connect(gainNode);
-          gainNode.connect(audioCtx.destination);
-          webAudioConnected = true;
-        } catch (err) {
-          logStatus('WebAudio fallback attivo: ' + err.message);
-        }
+      if (micAudioCtx.state === 'suspended') {
+        await micAudioCtx.resume().catch(() => {});
       }
     }
 
     async function safePlayAudio(url) {
-      ensureAudioGraph();
-      if (audioCtx && audioCtx.state === 'suspended') {
-        await audioCtx.resume();
-      }
-      if (url && audioEl.src !== url) {
-        audioEl.src = url;
-        audioEl.load();
-      } else if (!audioEl.src) {
-        audioEl.src = DEFAULT_TRACK;
+      const targetUrl = url || audioEl.src || DEFAULT_TRACK;
+      if (audioEl.src !== targetUrl) {
+        audioEl.src = targetUrl;
         audioEl.load();
       }
+      audioEl.volume = isDuckingActive ? DUCK_VOL : BASE_VOL;
       try {
         await audioEl.play();
         logStatus('Riproduzione avviata');
       } catch (err) {
-        try {
-          audioEl.removeAttribute('crossOrigin');
-          await audioEl.play();
-          logStatus('Riproduzione avviata');
-        } catch (err2) {
-          logStatus('Errore play: ' + err2.message);
-        }
+        logStatus('Errore play: ' + err.message);
       }
     }
 
@@ -273,15 +248,10 @@
       return `${m}:${s < 10 ? '0' : ''}${s}`;
     }
 
-    function applyGainDucking(active) {
+    function applyDuckingVolume(active) {
       if (isDuckingActive === active) return;
       isDuckingActive = active;
-      if (gainNode && audioCtx) {
-        const target = active ? DUCK_VOL : BASE_VOL;
-        gainNode.gain.setTargetAtTime(target, audioCtx.currentTime, 0.08);
-      } else {
-        audioEl.volume = active ? DUCK_VOL : BASE_VOL;
-      }
+      audioEl.volume = active ? DUCK_VOL : BASE_VOL;
       document.getElementById('duckStatus').textContent = active
         ? '🔉 Musica abbassata (voce rilevata)'
         : '🎵 Volume musica normale';
@@ -294,13 +264,13 @@
           clearTimeout(releaseTimer);
           releaseTimer = null;
         }
-        applyGainDucking(true);
+        applyDuckingVolume(true);
       } else {
         if (!releaseTimer && isDuckingActive) {
           releaseTimer = setTimeout(() => {
             releaseTimer = null;
             if (!localVoiceDetected && !remoteSpeakerActive) {
-              applyGainDucking(false);
+              applyDuckingVolume(false);
             }
           }, RELEASE_DELAY_MS);
         }
@@ -309,7 +279,7 @@
 
     function startLocalMicMonitor() {
       stopLocalMicMonitor();
-      if (!lkRoom || !lkRoom.localParticipant || !audioCtx) return;
+      if (!lkRoom || !lkRoom.localParticipant || !micAudioCtx) return;
 
       const pub = Array.from(lkRoom.localParticipant.audioTrackPublications.values())[0];
       const mediaStreamTrack = pub && pub.track ? pub.track.mediaStreamTrack : null;
@@ -317,8 +287,8 @@
 
       try {
         localMicStream = new MediaStream([mediaStreamTrack]);
-        const micSource = audioCtx.createMediaStreamSource(localMicStream);
-        micAnalyser = audioCtx.createAnalyser();
+        const micSource = micAudioCtx.createMediaStreamSource(localMicStream);
+        micAnalyser = micAudioCtx.createAnalyser();
         micAnalyser.fftSize = 512;
         micAnalyser.smoothingTimeConstant = 0.75;
         micSource.connect(micAnalyser);
@@ -396,7 +366,6 @@
     });
 
     document.getElementById('localPlayPauseBtn').addEventListener('click', async () => {
-      ensureAudioGraph();
       const btn = document.getElementById('localPlayPauseBtn');
       if (audioEl.paused) {
         await safePlayAudio(audioEl.src || DEFAULT_TRACK);
@@ -409,8 +378,6 @@
     });
 
     document.getElementById('playPauseBtn').addEventListener('click', async () => {
-      ensureAudioGraph();
-      if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
       const action = audioEl.paused ? 'PLAY' : 'PAUSE';
       if (!socket || !socket.connected) {
         if (action === 'PLAY') {
@@ -433,7 +400,6 @@
     document.getElementById('playUrlBtn').addEventListener('click', async () => {
       const url = document.getElementById('audioUrlInput').value.trim();
       if (!url) return alert('Inserisci un link audio diretto.');
-      ensureAudioGraph();
       document.getElementById('trackTitle').textContent =
         decodeURIComponent(url.split('/').pop().split('?')[0] || 'Traccia da link');
 
@@ -452,7 +418,6 @@
     document.getElementById('fileInput').addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      ensureAudioGraph();
       logStatus('Caricamento file...');
       try {
         const formData = new FormData();
@@ -481,10 +446,7 @@
     });
 
     document.getElementById('micBtn').addEventListener('click', async () => {
-      ensureAudioGraph();
-      if (audioCtx && audioCtx.state === 'suspended') {
-        await audioCtx.resume();
-      }
+      await ensureMicAudioCtx();
       const btn = document.getElementById('micBtn');
       const nextState = !micEnabled;
 
@@ -525,7 +487,6 @@
       currentRoomId = (document.getElementById('roomCode').value || '').trim().toUpperCase();
       if (!currentRoomId) return alert('Inserisci un codice stanza.');
 
-      ensureAudioGraph();
       document.getElementById('lobby').style.display = 'none';
       document.getElementById('roomView').style.display = 'block';
       document.getElementById('roomLabel').textContent = `Stanza: ${currentRoomId}`;
