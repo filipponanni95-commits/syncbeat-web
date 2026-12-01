@@ -13,15 +13,13 @@
     :root {
       --bg-top: #131b31;
       --bg-bottom: #070a12;
-      --card-bg: rgba(20, 28, 48, 0.82);
+      --card-bg: rgba(20, 28, 48, 0.84);
       --card-border: rgba(148, 163, 184, 0.16);
       --input-bg: rgba(9, 13, 24, 0.85);
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
-      --accent: #7c3aed;
       --accent-2: #38bdf8;
       --accent-grad: linear-gradient(135deg, #7c3aed 0%, #4f46e5 55%, #0284c7 100%);
-      --success: #10b981;
       --success-grad: linear-gradient(135deg, #10b981 0%, #059669 100%);
       --duck-bg: rgba(56, 189, 248, 0.14);
       --duck-border: rgba(56, 189, 248, 0.35);
@@ -53,15 +51,9 @@
     .app-header {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      gap: 12px;
       margin-bottom: 18px;
       padding: 4px 2px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
     }
 
     .brand-badge {
@@ -82,24 +74,6 @@
       letter-spacing: -0.02em;
     }
 
-    .brand-sub {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    .live-pill {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: #a5f3fc;
-      background: rgba(14, 165, 233, 0.14);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      padding: 6px 10px;
-      border-radius: 999px;
-    }
-
     .card {
       background: var(--card-bg);
       backdrop-filter: blur(14px);
@@ -112,7 +86,7 @@
     }
 
     .card-title {
-      margin: 0 0 6px;
+      margin: 0 0 10px;
       font-size: 17px;
       font-weight: 700;
     }
@@ -140,12 +114,6 @@
       font-size: 15px;
       margin-top: 7px;
       outline: none;
-      transition: border-color 0.2s, box-shadow 0.2s;
-    }
-
-    input:focus {
-      border-color: var(--accent-2);
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
     }
 
     input[type="file"] {
@@ -183,7 +151,7 @@
       color: #fff;
       background: var(--accent-grad);
       box-shadow: 0 10px 22px rgba(79, 70, 229, 0.28);
-      transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+      transition: transform 0.12s ease;
     }
 
     button:active {
@@ -210,16 +178,10 @@
       justify-content: space-between;
     }
 
-    button.track-btn:hover {
-      border-color: rgba(129, 140, 248, 0.55);
-      background: rgba(30, 41, 59, 0.9);
-    }
-
     button.track-btn::after {
       content: "▶";
       font-size: 12px;
       color: var(--accent-2);
-      opacity: 0.85;
     }
 
     button.mic-on {
@@ -244,16 +206,6 @@
       border-radius: 10px;
     }
 
-    .sync-badge {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--accent-2);
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      padding: 6px 10px;
-      border-radius: 10px;
-    }
-
     .users-banner {
       color: #cbd5e1;
       background: rgba(15, 23, 42, 0.55);
@@ -272,20 +224,11 @@
       margin-bottom: 12px;
     }
 
-    .now-playing-kicker {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: #a78bfa;
-    }
-
     #trackTitle {
-      margin: 6px 0 14px;
+      margin: 0 0 14px;
       font-size: 19px;
       font-weight: 800;
       line-height: 1.25;
-      letter-spacing: -0.015em;
     }
 
     input[type="range"]#seekBar {
@@ -308,7 +251,6 @@
       border-radius: 50%;
       background: #fff;
       border: 3px solid var(--accent-2);
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
       cursor: pointer;
     }
 
@@ -321,13 +263,12 @@
     .duck-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
       color: var(--accent-2);
       background: var(--duck-bg);
       border: 1px solid var(--duck-border);
       padding: 7px 12px;
       border-radius: 999px;
-      margin: 12px 0 6px;
+      margin: 12px 0 4px;
       font-size: 13px;
       font-weight: 600;
     }
@@ -338,49 +279,36 @@
       border-top: 1px solid rgba(148, 163, 184, 0.14);
     }
 
+    .section-label {
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
     .divider {
       height: 1px;
       background: rgba(148, 163, 184, 0.14);
       margin: 14px 0 6px;
     }
 
-    .small {
-      color: var(--text-muted);
+    .mic-level {
+      color: #e2e8f0;
       font-size: 13px;
-      line-height: 1.45;
-      margin-top: 8px;
-      word-break: break-word;
-    }
-
-    .debug-chip {
-      margin-top: 12px;
-      padding: 9px 12px;
-      border-radius: 11px;
-      background: rgba(9, 13, 24, 0.7);
-      border: 1px solid rgba(148, 163, 184, 0.12);
-      color: #94a3b8;
-      font-size: 12px;
+      font-weight: 600;
+      margin-top: 6px;
     }
   </style>
 </head>
 <body>
   <div class="app-shell">
     <header class="app-header">
-      <div class="brand">
-        <div class="brand-badge">🎧</div>
-        <div>
-          <h1>SyncBeat Web</h1>
-          <div class="brand-sub">Listening party &amp; voce in tempo reale</div>
-        </div>
-      </div>
-      <span class="live-pill">Live Sync</span>
+      <div class="brand-badge">🎧</div>
+      <h1>SyncBeat Web</h1>
     </header>
 
     <div id="lobby" class="card">
       <h2 class="card-title">Entra in una stanza</h2>
-      <p class="small" style="margin-top: 0; margin-bottom: 14px;">
-        Scegli un nome e un codice stanza da condividere con chi ascolta insieme a te.
-      </p>
 
       <label for="username">Il tuo nome</label>
       <input id="username" placeholder="Es. Marco" />
@@ -388,20 +316,17 @@
       <label for="roomCode">Codice stanza</label>
       <input id="roomCode" placeholder="Es. AMICI1" />
 
-      <button id="joinBtn">🚀 Entra nella stanza</button>
-      <div id="lobbyStatus" class="small"></div>
+      <button id="joinBtn">Entra nella stanza</button>
     </div>
 
     <div id="roomView" style="display: none;">
       <div class="card">
         <div class="row">
           <strong id="roomLabel" class="room-badge">Stanza</strong>
-          <span id="syncLabel" class="sync-badge">Sync: 0ms</span>
         </div>
         <div id="usersList" class="users-banner">In attesa di altri utenti...</div>
 
         <div class="now-playing-box">
-          <div class="now-playing-kicker">In riproduzione</div>
           <h2 id="trackTitle">Chill Lo-Fi Vibes</h2>
           <input id="seekBar" type="range" min="0" max="100" value="0" />
           <div class="row time-row">
@@ -415,28 +340,20 @@
         <button id="playPauseBtn">▶️ Play sincronizzato</button>
 
         <div class="quick-list">
-          <div class="small" style="margin-top: 0; font-weight: 600; color: #cbd5e1;">
-            Brani rapidi (un tocco per avviare):
-          </div>
+          <div class="section-label">Brani rapidi</div>
           <div id="quickTracksContainer"></div>
         </div>
 
         <div class="divider"></div>
-        <input id="audioUrlInput" placeholder="Incolla link diretto .mp3 / .wav..." />
+        <input id="audioUrlInput" placeholder="Link diretto .mp3 / .wav..." />
         <button id="playUrlBtn">🔗 Avvia link per tutti</button>
         <input id="fileInput" type="file" accept="*/*" />
       </div>
 
       <div class="card">
-        <h3 class="card-title">🎙 Voce e Auto-Ducking</h3>
-        <p class="small" style="margin-top: 4px;">
-          Usa le cuffie per evitare l'eco. La musica si abbassa solo quando rileva voce decisa (non piccoli rumori).
-        </p>
-        <div id="micLevelText" class="small" style="color: #e2e8f0; font-weight: 600;">
-          Livello microfono: 0%
-        </div>
+        <h3 class="card-title">🎙 Voce</h3>
+        <div id="micLevelText" class="mic-level">Livello microfono: 0%</div>
         <button id="micBtn">🎙 Attiva microfono</button>
-        <div id="debugStatus" class="debug-chip">Stato: pronto</div>
       </div>
     </div>
   </div>
@@ -499,47 +416,10 @@
     audioEl.playsInline = true;
     audioEl.volume = BASE_VOL;
 
-    function logStatus(msg) {
-      const el = document.getElementById('debugStatus');
-      if (el) el.textContent = `Stato: ${msg}`;
-    }
-
-    async function triggerTrackPlay(title, url) {
-      if (!url) return;
-      document.getElementById('trackTitle').textContent = title;
-      if (!socket || !socket.connected) {
-        await safePlayAudio(url);
-        document.getElementById('playPauseBtn').textContent = '⏸ Pausa per tutti';
-        return;
-      }
-      socket.emit('playback_command', {
-        roomId: currentRoomId,
-        action: 'PLAY',
-        trackUrl: url,
-        trackPosition: 0
-      });
-    }
-
-    function renderQuickTracks() {
-      const container = document.getElementById('quickTracksContainer');
-      if (!container) return;
-      container.innerHTML = '';
-      QUICK_TRACKS.forEach((track) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'track-btn';
-        btn.textContent = track.title;
-        btn.addEventListener('click', () => triggerTrackPlay(track.title, track.url));
-        container.appendChild(btn);
-      });
-    }
-
-    renderQuickTracks();
-
     function updateMicButtonUI() {
       const btn = document.getElementById('micBtn');
       if (!btn) return;
-      btn.textContent = micEnabled ? '🎙 Microfono attivo (tocca per mutare)' : '🎙 Attiva microfono';
+      btn.textContent = micEnabled ? '🎙 Microfono attivo' : '🎙 Attiva microfono';
       btn.classList.toggle('mic-on', micEnabled);
     }
 
@@ -562,10 +442,7 @@
       audioEl.volume = isDuckingActive ? DUCK_VOL : BASE_VOL;
       try {
         await audioEl.play();
-        logStatus('Riproduzione avviata');
-      } catch (err) {
-        logStatus('Errore play: ' + err.message);
-      }
+      } catch (_) {}
     }
 
     async function stopAndUnpublishLocalMic() {
@@ -600,18 +477,17 @@
     }
 
     async function connectLiveKitRoom() {
-      logStatus('Richiesta token LiveKit...');
       const tokenRes = await fetch(`${SERVER_URL}/get-livekit-token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ roomId: currentRoomId, username: currentUsername })
       });
       if (!tokenRes.ok) {
-        throw new Error(`HTTP ${tokenRes.status} su /get-livekit-token`);
+        throw new Error(`HTTP ${tokenRes.status}`);
       }
       const data = await tokenRes.json();
       if (!data.token || !data.serverUrl) {
-        throw new Error('Token o serverUrl LiveKit mancante');
+        throw new Error('Configurazione voce incompleta');
       }
 
       if (lkRoom) {
@@ -648,12 +524,9 @@
         micEnabled = false;
         stopLocalMicMonitor();
         updateMicButtonUI();
-        logStatus('LiveKit disconnesso');
       });
 
-      logStatus('Connessione motore vocale LiveKit...');
       await lkRoom.connect(data.serverUrl, data.token);
-      logStatus('Connesso a stanza e voce LiveKit');
     }
 
     async function ensureLiveKitConnected() {
@@ -676,7 +549,7 @@
       isDuckingActive = active;
       audioEl.volume = active ? DUCK_VOL : BASE_VOL;
       document.getElementById('duckStatus').textContent = active
-        ? '🔉 Musica abbassata (voce rilevata)'
+        ? '🔉 Musica abbassata'
         : '🎵 Volume musica normale';
     }
 
@@ -733,8 +606,6 @@
       if (!mediaStreamTrack || !micAudioCtx) {
         if (attempt < 8) {
           micMonitorRetryTimer = setTimeout(() => startLocalMicMonitor(attempt + 1), 250);
-        } else {
-          logStatus('Traccia microfono non trovata per il monitor voce');
         }
         return;
       }
@@ -747,8 +618,7 @@
         micAnalyser.smoothingTimeConstant = 0.75;
         micSource.connect(micAnalyser);
         micDataArray = new Uint8Array(micAnalyser.fftSize);
-      } catch (e) {
-        logStatus('Errore monitor microfono: ' + e.message);
+      } catch (_) {
         return;
       }
 
@@ -768,8 +638,7 @@
         }
         const rms = Math.sqrt(sumSquares / micDataArray.length);
         const pct = Math.min(100, Math.round(rms * 300));
-        document.getElementById('micLevelText').textContent =
-          `Livello microfono: ${pct}% (soglia voce: ${Math.round(VOICE_THRESHOLD * 300)}%)`;
+        document.getElementById('micLevelText').textContent = `Livello microfono: ${pct}%`;
 
         const now = performance.now();
         if (rms >= VOICE_THRESHOLD) {
@@ -810,6 +679,38 @@
       evaluateDuckingState();
     }
 
+    async function triggerTrackPlay(title, url) {
+      if (!url) return;
+      document.getElementById('trackTitle').textContent = title;
+      if (!socket || !socket.connected) {
+        await safePlayAudio(url);
+        document.getElementById('playPauseBtn').textContent = '⏸ Pausa per tutti';
+        return;
+      }
+      socket.emit('playback_command', {
+        roomId: currentRoomId,
+        action: 'PLAY',
+        trackUrl: url,
+        trackPosition: 0
+      });
+    }
+
+    function renderQuickTracks() {
+      const container = document.getElementById('quickTracksContainer');
+      if (!container) return;
+      container.innerHTML = '';
+      QUICK_TRACKS.forEach((track) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'track-btn';
+        btn.textContent = track.title;
+        btn.addEventListener('click', () => triggerTrackPlay(track.title, track.url));
+        container.appendChild(btn);
+      });
+    }
+
+    renderQuickTracks();
+
     audioEl.addEventListener('timeupdate', () => {
       if (isSeeking || !audioEl.duration) return;
       document.getElementById('seekBar').value = (audioEl.currentTime / audioEl.duration) * 100;
@@ -840,7 +741,6 @@
       } else {
         audioEl.pause();
         btn.textContent = '🎧 Play / Pausa solo per me';
-        logStatus('In pausa');
       }
     });
 
@@ -874,7 +774,6 @@
     document.getElementById('fileInput').addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      logStatus('Caricamento file...');
       try {
         const formData = new FormData();
         formData.append('audio', file);
@@ -896,9 +795,7 @@
             await safePlayAudio(data.trackUrl);
           }
         }
-      } catch (err) {
-        logStatus('Errore upload: ' + err.message);
-      }
+      } catch (_) {}
     });
 
     document.getElementById('micBtn').addEventListener('click', async () => {
@@ -908,29 +805,19 @@
       try {
         if (!nextState) {
           await stopAndUnpublishLocalMic();
-          logStatus('Microfono disattivato e traccia fermata');
           return;
         }
 
         const connected = await ensureLiveKitConnected();
-        if (!connected) {
-          logStatus('Motore vocale non connesso, riprova tra qualche secondo.');
-          return;
-        }
-        if (!lkRoom) {
-          logStatus('Stanza vocale non inizializzata.');
-          return;
-        }
+        if (!connected || !lkRoom) return;
 
         await stopAndUnpublishLocalMic();
         await lkRoom.localParticipant.setMicrophoneEnabled(true);
         micEnabled = true;
         updateMicButtonUI();
-        logStatus('Microfono acceso');
         startLocalMicMonitor(0);
-      } catch (err) {
+      } catch (_) {
         await stopAndUnpublishLocalMic();
-        logStatus('Errore microfono: ' + err.message);
       }
     });
 
@@ -942,22 +829,15 @@
       document.getElementById('lobby').style.display = 'none';
       document.getElementById('roomView').style.display = 'block';
       document.getElementById('roomLabel').textContent = `Stanza: ${currentRoomId}`;
-      logStatus('Collegamento a Socket e LiveKit...');
 
       socket = io(SERVER_URL);
       socket.on('connect', () => {
-        logStatus('Socket connesso');
         const t0 = Date.now();
         socket.emit('sync_time', t0, ({ clientSentTime, serverTime }) => {
           const t1 = Date.now();
           clockOffset = Math.round((serverTime + (t1 - clientSentTime) / 2) - t1);
-          document.getElementById('syncLabel').textContent = `Sync: ${clockOffset}ms`;
         });
         socket.emit('join_room', { roomId: currentRoomId, username: currentUsername });
-      });
-
-      socket.on('connect_error', (err) => {
-        logStatus('Errore Socket: ' + err.message);
       });
 
       socket.on('users_update', (users) => {
@@ -986,9 +866,7 @@
 
       try {
         await connectLiveKitRoom();
-      } catch (err) {
-        logStatus('Errore LiveKit: ' + err.message);
-      }
+      } catch (_) {}
     });
   </script>
 </body>
