@@ -57,19 +57,19 @@
     }
 
     .brand-badge {
-      width: 44px;
-      height: 44px;
-      border-radius: 14px;
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
       background: var(--accent-grad);
       display: grid;
       place-items: center;
-      font-size: 22px;
+      font-size: 20px;
       box-shadow: 0 10px 24px rgba(79, 70, 229, 0.38);
     }
 
     h1 {
       margin: 0;
-      font-size: 22px;
+      font-size: 21px;
       font-weight: 800;
       letter-spacing: -0.02em;
     }
@@ -106,7 +106,7 @@
     input[type="text"],
     input:not([type]) {
       width: 100%;
-      padding: 14px 15px;
+      padding: 13px 14px;
       border-radius: 13px;
       background: var(--input-bg);
       color: var(--text-main);
@@ -118,7 +118,7 @@
 
     input[type="file"] {
       width: 100%;
-      margin-top: 12px;
+      margin-top: 10px;
       padding: 10px 12px;
       border-radius: 13px;
       background: rgba(15, 23, 42, 0.55);
@@ -274,7 +274,7 @@
     }
 
     .quick-list {
-      margin: 14px 0 10px;
+      margin: 14px 0 6px;
       padding-top: 12px;
       border-top: 1px solid rgba(148, 163, 184, 0.14);
     }
@@ -286,17 +286,47 @@
       margin-bottom: 4px;
     }
 
-    .divider {
-      height: 1px;
-      background: rgba(148, 163, 184, 0.14);
-      margin: 14px 0 6px;
+    details.extra-sources {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    details.extra-sources summary {
+      list-style: none;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 2px;
+    }
+
+    details.extra-sources summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.extra-sources summary::after {
+      content: "+";
+      font-size: 16px;
+      color: var(--accent-2);
+    }
+
+    details.extra-sources[open] summary::after {
+      content: "−";
+    }
+
+    .extra-body {
+      margin-top: 8px;
     }
 
     .mic-level {
       color: #e2e8f0;
       font-size: 13px;
       font-weight: 600;
-      margin-top: 6px;
+      margin-top: 4px;
     }
   </style>
 </head>
@@ -344,10 +374,14 @@
           <div id="quickTracksContainer"></div>
         </div>
 
-        <div class="divider"></div>
-        <input id="audioUrlInput" placeholder="Link diretto .mp3 / .wav..." />
-        <button id="playUrlBtn">🔗 Avvia link per tutti</button>
-        <input id="fileInput" type="file" accept="*/*" />
+        <details class="extra-sources">
+          <summary>Altre sorgenti audio (link o file)</summary>
+          <div class="extra-body">
+            <input id="audioUrlInput" placeholder="Link diretto .mp3 / .wav..." />
+            <button id="playUrlBtn" class="secondary">🔗 Avvia link per tutti</button>
+            <input id="fileInput" type="file" accept="*/*" />
+          </div>
+        </details>
       </div>
 
       <div class="card">
