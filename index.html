@@ -186,6 +186,37 @@
       }
     }
 
+    async function stopAndUnpublishLocalMic() {
+      stopLocalMicMonitor();
+
+      if (lkRoom && lkRoom.localParticipant) {
+        const pubs = Array.from(lkRoom.localParticipant.audioTrackPublications.values());
+        for (const pub of pubs) {
+          const isMic = !pub.source || pub.source === LivekitClient.Track.Source.Microphone;
+          if (!isMic) continue;
+
+          try {
+            if (pub.track && pub.track.mediaStreamTrack) {
+              pub.track.mediaStreamTrack.stop();
+            }
+          } catch (_) {}
+
+          try {
+            if (pub.track) {
+              await lkRoom.localParticipant.unpublishTrack(pub.track, true);
+            }
+          } catch (_) {}
+        }
+
+        try {
+          await lkRoom.localParticipant.setMicrophoneEnabled(false);
+        } catch (_) {}
+      }
+
+      micEnabled = false;
+      updateMicButtonUI();
+    }
+
     async function connectLiveKitRoom() {
       logStatus('Richiesta token LiveKit...');
       const tokenRes = await fetch(`${SERVER_URL}/get-livekit-token`, {
@@ -383,7 +414,12 @@
         cancelAnimationFrame(micMeterRaf);
         micMeterRaf = null;
       }
-      localMicStream = null;
+      if (localMicStream) {
+        localMicStream.getTracks().forEach((t) => {
+          try { t.stop(); } catch (_) {}
+        });
+        localMicStream = null;
+      }
       micAnalyser = null;
       micDataArray = null;
       localVoiceDetected = false;
@@ -499,32 +535,30 @@
       const nextState = !micEnabled;
 
       try {
-        if (nextState) {
-          const connected = await ensureLiveKitConnected();
-          if (!connected) {
-            logStatus('Motore vocale non connesso, riprova tra qualche secondo.');
-            return;
-          }
+        if (!nextState) {
+          await stopAndUnpublishLocalMic();
+          logStatus('Microfono disattivato e traccia fermata');
+          return;
+        }
+
+        const connected = await ensureLiveKitConnected();
+        if (!connected) {
+          logStatus('Motore vocale non connesso, riprova tra qualche secondo.');
+          return;
         }
         if (!lkRoom) {
           logStatus('Stanza vocale non inizializzata.');
           return;
         }
 
-        await lkRoom.localParticipant.setMicrophoneEnabled(nextState);
-        micEnabled = nextState;
+        await stopAndUnpublishLocalMic();
+        await lkRoom.localParticipant.setMicrophoneEnabled(true);
+        micEnabled = true;
         updateMicButtonUI();
-        logStatus(micEnabled ? 'Microfono acceso' : 'Microfono disattivato');
-
-        if (micEnabled) {
-          startLocalMicMonitor(0);
-        } else {
-          stopLocalMicMonitor();
-        }
+        logStatus('Microfono acceso');
+        startLocalMicMonitor(0);
       } catch (err) {
-        micEnabled = false;
-        stopLocalMicMonitor();
-        updateMicButtonUI();
+        await stopAndUnpublishLocalMic();
         logStatus('Errore microfono: ' + err.message);
       }
     });
