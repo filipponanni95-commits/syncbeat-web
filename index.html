@@ -46,8 +46,19 @@
     button.secondary {
       background: #334155;
     }
+    button.track-btn {
+      background: #1e293b;
+      border: 1px solid #475569;
+      text-align: left;
+      padding: 12px 14px;
+      font-weight: 600;
+      margin-top: 6px;
+    }
     button.mic-on {
       background: #10b981;
+    }
+    .quick-list {
+      margin: 10px 0 12px;
     }
     .row {
       display: flex;
@@ -101,6 +112,12 @@
 
       <button id="localPlayPauseBtn" class="secondary">🎧 Play / Pausa solo per me</button>
       <button id="playPauseBtn">▶️ Play sincronizzato</button>
+
+      <div class="quick-list">
+        <div class="small">Brani rapidi (un tocco per avviare):</div>
+        <div id="quickTracksContainer"></div>
+      </div>
+
       <input id="audioUrlInput" placeholder="Incolla link diretto .mp3 / .wav..." />
       <button id="playUrlBtn">🔗 Avvia link per tutti</button>
       <input id="fileInput" type="file" accept="*/*" />
@@ -128,6 +145,21 @@
 
     const SERVER_URL = 'https://syncbeat-server-fyxy.onrender.com';
     const DEFAULT_TRACK = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
+
+    const QUICK_TRACKS = [
+      {
+        title: '🎵 SoundHelix Song 1',
+        url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3'
+      },
+      {
+        title: '🎵 SoundHelix Song 2',
+        url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3'
+      },
+      {
+        title: '🎵 SoundHelix Song 3',
+        url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3'
+      }
+    ];
 
     const BASE_VOL = 0.85;
     const DUCK_VOL = 0.20;
@@ -164,6 +196,38 @@
       const el = document.getElementById('debugStatus');
       if (el) el.textContent = `Stato: ${msg}`;
     }
+
+    async function triggerTrackPlay(title, url) {
+      if (!url) return;
+      document.getElementById('trackTitle').textContent = title;
+      if (!socket || !socket.connected) {
+        await safePlayAudio(url);
+        document.getElementById('playPauseBtn').textContent = '⏸ Pausa per tutti';
+        return;
+      }
+      socket.emit('playback_command', {
+        roomId: currentRoomId,
+        action: 'PLAY',
+        trackUrl: url,
+        trackPosition: 0
+      });
+    }
+
+    function renderQuickTracks() {
+      const container = document.getElementById('quickTracksContainer');
+      if (!container) return;
+      container.innerHTML = '';
+      QUICK_TRACKS.forEach((track) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'track-btn';
+        btn.textContent = track.title;
+        btn.addEventListener('click', () => triggerTrackPlay(track.title, track.url));
+        container.appendChild(btn);
+      });
+    }
+
+    renderQuickTracks();
 
     function updateMicButtonUI() {
       const btn = document.getElementById('micBtn');
@@ -496,19 +560,8 @@
     document.getElementById('playUrlBtn').addEventListener('click', async () => {
       const url = document.getElementById('audioUrlInput').value.trim();
       if (!url) return alert('Inserisci un link audio diretto.');
-      document.getElementById('trackTitle').textContent =
-        decodeURIComponent(url.split('/').pop().split('?')[0] || 'Traccia da link');
-
-      if (!socket || !socket.connected) {
-        await safePlayAudio(url);
-        return;
-      }
-      socket.emit('playback_command', {
-        roomId: currentRoomId,
-        action: 'PLAY',
-        trackUrl: url,
-        trackPosition: 0
-      });
+      const title = decodeURIComponent(url.split('/').pop().split('?')[0] || 'Traccia da link');
+      await triggerTrackPlay(title, url);
     });
 
     document.getElementById('fileInput').addEventListener('change', async (e) => {
