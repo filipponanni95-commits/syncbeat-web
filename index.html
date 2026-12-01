@@ -3,26 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#090d16" />
+  <meta name="theme-color" content="#f7f4ef" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="SyncBeat Web" />
   <link rel="manifest" href="manifest.json" />
   <title>SyncBeat Web</title>
   <style>
     :root {
-      --bg-top: #131b31;
-      --bg-bottom: #070a12;
-      --card-bg: rgba(20, 28, 48, 0.84);
-      --card-border: rgba(148, 163, 184, 0.16);
-      --input-bg: rgba(9, 13, 24, 0.85);
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --accent-2: #38bdf8;
-      --accent-grad: linear-gradient(135deg, #7c3aed 0%, #4f46e5 55%, #0284c7 100%);
-      --success-grad: linear-gradient(135deg, #10b981 0%, #059669 100%);
-      --duck-bg: rgba(56, 189, 248, 0.14);
-      --duck-border: rgba(56, 189, 248, 0.35);
+      --bg-page: #f7f4ef;
+      --bg-glow-1: rgba(234, 88, 12, 0.11);
+      --bg-glow-2: rgba(13, 148, 136, 0.10);
+      --card-bg: #ffffff;
+      --card-border: rgba(28, 25, 23, 0.09);
+      --input-bg: #f3efe8;
+      --text-main: #1c1917;
+      --text-muted: #78716c;
+      --accent: #ea580c;
+      --accent-dark: #c2410c;
+      --accent-soft: rgba(234, 88, 12, 0.11);
+      --accent-grad: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+      --success-grad: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+      --duck-bg: rgba(13, 148, 136, 0.12);
+      --duck-border: rgba(13, 148, 136, 0.28);
+      --duck-text: #0f766e;
     }
 
     * {
@@ -33,9 +37,9 @@
     body {
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
       background:
-        radial-gradient(circle at 15% 0%, rgba(124, 58, 237, 0.26), transparent 45%),
-        radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.18), transparent 40%),
-        linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+        radial-gradient(circle at 12% 0%, var(--bg-glow-1), transparent 45%),
+        radial-gradient(circle at 90% 10%, var(--bg-glow-2), transparent 42%),
+        var(--bg-page);
       background-attachment: fixed;
       color: var(--text-main);
       margin: 0;
@@ -61,10 +65,11 @@
       height: 42px;
       border-radius: 13px;
       background: var(--accent-grad);
+      color: #fff;
       display: grid;
       place-items: center;
       font-size: 20px;
-      box-shadow: 0 10px 24px rgba(79, 70, 229, 0.38);
+      box-shadow: 0 8px 18px rgba(234, 88, 12, 0.24);
     }
 
     h1 {
@@ -76,13 +81,11 @@
 
     .card {
       background: var(--card-bg);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
       border: 1px solid var(--card-border);
       border-radius: 22px;
       padding: 20px;
       margin-bottom: 16px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 10px 28px rgba(28, 25, 23, 0.06);
     }
 
     .card-title {
@@ -95,7 +98,7 @@
       display: block;
       font-size: 13px;
       font-weight: 600;
-      color: #cbd5e1;
+      color: #44403c;
       margin-top: 12px;
     }
 
@@ -110,10 +113,15 @@
       border-radius: 13px;
       background: var(--input-bg);
       color: var(--text-main);
-      border: 1px solid rgba(148, 163, 184, 0.22);
+      border: 1px solid rgba(28, 25, 23, 0.12);
       font-size: 15px;
       margin-top: 7px;
       outline: none;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+      background: #fff;
     }
 
     input[type="file"] {
@@ -121,16 +129,16 @@
       margin-top: 10px;
       padding: 10px 12px;
       border-radius: 13px;
-      background: rgba(15, 23, 42, 0.55);
-      border: 1px dashed rgba(148, 163, 184, 0.32);
+      background: var(--input-bg);
+      border: 1px dashed rgba(28, 25, 23, 0.22);
       color: var(--text-muted);
       font-size: 13px;
     }
 
     input[type="file"]::file-selector-button {
-      background: rgba(99, 102, 241, 0.22);
-      color: #e0e7ff;
-      border: 1px solid rgba(129, 140, 248, 0.4);
+      background: #fff;
+      color: var(--text-main);
+      border: 1px solid rgba(28, 25, 23, 0.16);
       border-radius: 9px;
       padding: 7px 12px;
       margin-right: 10px;
@@ -150,7 +158,7 @@
       cursor: pointer;
       color: #fff;
       background: var(--accent-grad);
-      box-shadow: 0 10px 22px rgba(79, 70, 229, 0.28);
+      box-shadow: 0 8px 18px rgba(234, 88, 12, 0.22);
       transition: transform 0.12s ease;
     }
 
@@ -159,14 +167,16 @@
     }
 
     button.secondary {
-      background: rgba(51, 65, 85, 0.72);
-      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: #ece7df;
+      color: var(--text-main);
+      border: 1px solid rgba(28, 25, 23, 0.1);
       box-shadow: none;
     }
 
     button.track-btn {
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: #faf8f5;
+      color: var(--text-main);
+      border: 1px solid rgba(28, 25, 23, 0.11);
       box-shadow: none;
       text-align: left;
       padding: 12px 14px;
@@ -181,12 +191,12 @@
     button.track-btn::after {
       content: "▶";
       font-size: 12px;
-      color: var(--accent-2);
+      color: var(--accent);
     }
 
     button.mic-on {
       background: var(--success-grad);
-      box-shadow: 0 10px 24px rgba(16, 185, 129, 0.34);
+      box-shadow: 0 8px 18px rgba(13, 148, 136, 0.24);
     }
 
     .row {
@@ -199,17 +209,17 @@
     .room-badge {
       font-weight: 800;
       font-size: 14px;
-      color: #f8fafc;
-      background: rgba(124, 58, 237, 0.24);
-      border: 1px solid rgba(167, 139, 250, 0.38);
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      border: 1px solid rgba(234, 88, 12, 0.24);
       padding: 6px 12px;
       border-radius: 10px;
     }
 
     .users-banner {
-      color: #cbd5e1;
-      background: rgba(15, 23, 42, 0.55);
-      border: 1px solid rgba(148, 163, 184, 0.14);
+      color: #44403c;
+      background: #f5f2ec;
+      border: 1px solid rgba(28, 25, 23, 0.08);
       border-radius: 12px;
       padding: 10px 12px;
       margin: 12px 0 16px;
@@ -217,8 +227,8 @@
     }
 
     .now-playing-box {
-      background: linear-gradient(145deg, rgba(124, 58, 237, 0.16), rgba(15, 23, 42, 0.75));
-      border: 1px solid rgba(148, 163, 184, 0.16);
+      background: #faf7f2;
+      border: 1px solid rgba(28, 25, 23, 0.09);
       border-radius: 18px;
       padding: 16px;
       margin-bottom: 12px;
@@ -229,6 +239,7 @@
       font-size: 19px;
       font-weight: 800;
       line-height: 1.25;
+      color: var(--text-main);
     }
 
     input[type="range"]#seekBar {
@@ -237,7 +248,7 @@
       width: 100%;
       height: 7px;
       border-radius: 999px;
-      background: rgba(148, 163, 184, 0.25);
+      background: rgba(28, 25, 23, 0.14);
       outline: none;
       margin: 4px 0 8px;
       cursor: pointer;
@@ -250,7 +261,8 @@
       height: 18px;
       border-radius: 50%;
       background: #fff;
-      border: 3px solid var(--accent-2);
+      border: 3px solid var(--accent);
+      box-shadow: 0 2px 6px rgba(28, 25, 23, 0.2);
       cursor: pointer;
     }
 
@@ -263,7 +275,7 @@
     .duck-pill {
       display: inline-flex;
       align-items: center;
-      color: var(--accent-2);
+      color: var(--duck-text);
       background: var(--duck-bg);
       border: 1px solid var(--duck-border);
       padding: 7px 12px;
@@ -276,20 +288,20 @@
     .quick-list {
       margin: 14px 0 6px;
       padding-top: 12px;
-      border-top: 1px solid rgba(148, 163, 184, 0.14);
+      border-top: 1px solid rgba(28, 25, 23, 0.09);
     }
 
     .section-label {
-      color: #cbd5e1;
+      color: #44403c;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 700;
       margin-bottom: 4px;
     }
 
     details.extra-sources {
       margin-top: 14px;
       padding-top: 10px;
-      border-top: 1px solid rgba(148, 163, 184, 0.14);
+      border-top: 1px solid rgba(28, 25, 23, 0.09);
     }
 
     details.extra-sources summary {
@@ -311,7 +323,7 @@
     details.extra-sources summary::after {
       content: "+";
       font-size: 16px;
-      color: var(--accent-2);
+      color: var(--accent);
     }
 
     details.extra-sources[open] summary::after {
@@ -323,7 +335,7 @@
     }
 
     .mic-level {
-      color: #e2e8f0;
+      color: #292524;
       font-size: 13px;
       font-weight: 600;
       margin-top: 4px;
