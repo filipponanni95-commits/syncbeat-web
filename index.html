@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0e0e10" />
+  <meta name="theme-color" content="#08080a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SyncBeat Web" />
@@ -11,18 +11,18 @@
   <title>SyncBeat Web</title>
   <style>
     :root {
-      --bg-app: #0e0e10;
-      --surface-1: #161619;
-      --surface-2: #1f1f24;
-      --surface-hover: #27272d;
-      --border-hairline: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.16);
-      --text-primary: #f4f4f6;
-      --text-secondary: #9c9ca6;
-      --text-dim: #6e6e77;
-      --accent-white: #ffffff;
-      --accent-ink: #0e0e10;
-      --active-gray: #3a3a42;
+      --bg-app: #08080a;
+      --surface-1: #141418;
+      --surface-2: #222228;
+      --surface-hover: #2d2d35;
+      --border-hairline: rgba(207, 208, 214, 0.14);
+      --border-strong: rgba(207, 208, 214, 0.28);
+      --text-primary: #cfd0d6;
+      --text-secondary: #9495a0;
+      --text-dim: #686973;
+      --accent-light: #c8c9d0;
+      --accent-ink: #0c0c0e;
+      --active-gray: #3b3b45;
     }
 
     * {
@@ -74,6 +74,7 @@
       font-size: 19px;
       font-weight: 700;
       letter-spacing: -0.025em;
+      color: var(--text-primary);
     }
 
     .card {
@@ -89,6 +90,7 @@
       font-size: 16px;
       font-weight: 700;
       letter-spacing: -0.015em;
+      color: var(--text-primary);
     }
 
     label {
@@ -120,7 +122,7 @@
     }
 
     input:focus {
-      border-color: rgba(255, 255, 255, 0.32);
+      border-color: var(--border-strong);
       background: var(--surface-hover);
     }
 
@@ -138,7 +140,7 @@
     input[type="file"]::file-selector-button {
       background: var(--surface-hover);
       color: var(--text-primary);
-      border: 1px solid var(--border-hairline);
+      border: 1px solid var(--border-strong);
       border-radius: 8px;
       padding: 6px 11px;
       margin-right: 10px;
@@ -151,14 +153,14 @@
       width: 100%;
       padding: 13px 16px;
       border-radius: 999px;
-      border: 1px solid transparent;
+      border: 1px solid var(--border-strong);
       font-size: 14px;
       font-weight: 700;
       letter-spacing: -0.01em;
       margin-top: 10px;
       cursor: pointer;
       color: var(--accent-ink);
-      background: var(--accent-white);
+      background: var(--accent-light);
       transition: transform 0.1s ease, background-color 0.15s ease, opacity 0.15s ease;
     }
 
@@ -174,14 +176,31 @@
       font-weight: 600;
     }
 
+    button.leave-btn {
+      width: auto;
+      margin-top: 0;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--surface-2);
+      border: 1px solid var(--border-hairline);
+    }
+
+    button.leave-btn:hover,
+    button.leave-btn:active {
+      color: var(--text-primary);
+      background: var(--surface-hover);
+    }
+
     button.track-btn {
       border-radius: 12px;
-      background: transparent;
+      background: var(--surface-2);
       color: var(--text-primary);
-      border: 1px solid transparent;
+      border: 1px solid var(--border-hairline);
       text-align: left;
       padding: 10px 12px;
-      margin-top: 4px;
+      margin-top: 6px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -190,8 +209,8 @@
 
     button.track-btn:hover,
     button.track-btn:active {
-      background: var(--surface-2);
-      border-color: var(--border-hairline);
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
     }
 
     button.track-btn::after {
@@ -228,8 +247,8 @@
 
     button.mic-on {
       background: var(--active-gray);
-      color: var(--accent-white);
-      border-color: rgba(255, 255, 255, 0.28);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
     }
 
     .row {
@@ -248,7 +267,7 @@
       text-transform: uppercase;
       color: var(--text-primary);
       background: var(--surface-2);
-      border: 1px solid var(--border-hairline);
+      border: 1px solid var(--border-strong);
       padding: 6px 11px;
       border-radius: 999px;
     }
@@ -262,7 +281,7 @@
 
     .player-panel {
       background: var(--surface-2);
-      border: 1px solid var(--border-hairline);
+      border: 1px solid var(--border-strong);
       border-radius: 16px;
       padding: 16px;
       margin-bottom: 12px;
@@ -272,11 +291,12 @@
       width: 52px;
       height: 52px;
       border-radius: 12px;
-      background: #2b2b31;
+      background: #303039;
       border: 1px solid var(--border-strong);
       display: grid;
       place-items: center;
       font-size: 22px;
+      color: var(--text-primary);
       flex-shrink: 0;
     }
 
@@ -297,6 +317,7 @@
       font-weight: 700;
       letter-spacing: -0.02em;
       line-height: 1.25;
+      color: var(--text-primary);
     }
 
     #trackArtist {
@@ -312,11 +333,11 @@
       margin-top: 6px;
       font-size: 12px;
       font-weight: 600;
-      color: var(--text-secondary);
+      color: var(--text-dim);
     }
 
     .duck-tag.is-ducked {
-      color: var(--accent-white);
+      color: var(--text-primary);
     }
 
     input[type="range"]#seekBar {
@@ -325,7 +346,7 @@
       width: 100%;
       height: 4px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.16);
+      background: #3c3c46;
       outline: none;
       margin: 2px 0 8px;
       cursor: pointer;
@@ -337,8 +358,8 @@
       width: 14px;
       height: 14px;
       border-radius: 50%;
-      background: var(--accent-white);
-      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+      background: var(--accent-light);
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
       cursor: pointer;
     }
 
@@ -432,6 +453,7 @@
       <div class="card">
         <div class="row">
           <span id="roomLabel" class="room-pill">Stanza</span>
+          <button id="leaveBtn" type="button" class="leave-btn">Esci</button>
         </div>
         <div id="usersList" class="users-line">In attesa di altri utenti...</div>
 
@@ -602,6 +624,43 @@
 
       micEnabled = false;
       updateMicButtonUI();
+    }
+
+    async function leaveRoomAndReset() {
+      if (releaseTimer) {
+        clearTimeout(releaseTimer);
+        releaseTimer = null;
+      }
+      localVoiceDetected = false;
+      remoteSpeakerActive = false;
+      isDuckingActive = false;
+
+      try {
+        audioEl.pause();
+        audioEl.volume = BASE_VOL;
+      } catch (_) {}
+
+      await stopAndUnpublishLocalMic();
+
+      if (lkRoom) {
+        try { await lkRoom.disconnect(); } catch (_) {}
+        lkRoom = null;
+      }
+
+      if (socket) {
+        try { socket.disconnect(); } catch (_) {}
+        socket = null;
+      }
+
+      currentRoomId = '';
+      clockOffset = 0;
+      document.getElementById('usersList').textContent = 'In attesa di altri utenti...';
+      document.getElementById('playPauseBtn').textContent = 'Play sincronizzato';
+      document.getElementById('localPlayPauseBtn').textContent = 'Play / Pausa solo per me';
+      document.getElementById('duckStatus').textContent = 'Volume normale';
+      document.getElementById('duckStatus').classList.remove('is-ducked');
+      document.getElementById('roomView').style.display = 'none';
+      document.getElementById('lobby').style.display = 'block';
     }
 
     async function connectLiveKitRoom() {
@@ -963,6 +1022,8 @@
         await stopAndUnpublishLocalMic();
       }
     });
+
+    document.getElementById('leaveBtn').addEventListener('click', leaveRoomAndReset);
 
     document.getElementById('joinBtn').addEventListener('click', async () => {
       currentUsername = (document.getElementById('username').value || 'Ospite').trim();
