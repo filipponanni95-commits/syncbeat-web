@@ -6,9 +6,11 @@
   <meta name="theme-color" content="#08080a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="SyncBeat Web" />
+  <meta name="apple-mobile-web-app-title" content="La Mela" />
+  <link rel="apple-touch-icon" href="logo.jpeg" />
+  <link rel="icon" type="image/jpeg" href="logo.jpeg" />
   <link rel="manifest" href="manifest.json" />
-  <title>SyncBeat Web</title>
+  <title>La Mela</title>
   <style>
     :root {
       --bg-app: #08080a;
@@ -54,19 +56,26 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
     }
 
-    .brand-mark {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: var(--surface-2);
+    .brand-logo-wrap {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: #000000;
       border: 1px solid var(--border-strong);
+      overflow: hidden;
       display: grid;
       place-items: center;
-      font-size: 16px;
-      color: var(--text-primary);
+      flex-shrink: 0;
+    }
+
+    .brand-logo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: brightness(1.35) contrast(1.15);
     }
 
     h1 {
@@ -291,13 +300,19 @@
       width: 52px;
       height: 52px;
       border-radius: 12px;
-      background: #303039;
+      background: #000000;
       border: 1px solid var(--border-strong);
+      overflow: hidden;
       display: grid;
       place-items: center;
-      font-size: 22px;
-      color: var(--text-primary);
       flex-shrink: 0;
+    }
+
+    .player-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: brightness(1.35) contrast(1.15);
     }
 
     .player-meta {
@@ -432,8 +447,10 @@
   <div class="app-shell">
     <header class="app-header">
       <div class="brand">
-        <div class="brand-mark">♪</div>
-        <h1>SyncBeat</h1>
+        <div class="brand-logo-wrap">
+          <img src="logo.jpeg" alt="La Mela" class="brand-logo" />
+        </div>
+        <h1>La Mela</h1>
       </div>
     </header>
 
@@ -459,7 +476,9 @@
 
         <div class="player-panel">
           <div class="player-meta">
-            <div class="player-cover">♫</div>
+            <div class="player-cover">
+              <img src="logo.jpeg" alt="Copertina" />
+            </div>
             <div class="player-info">
               <h2 id="trackTitle">Chill Lo-Fi Vibes</h2>
               <div id="trackArtist">Artista</div>
