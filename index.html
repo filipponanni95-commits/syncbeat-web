@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="logo.jpg" />
   <link rel="icon" type="image/jpeg" href="logo.jpg" />
   <link rel="manifest" href="manifest.json" />
-  <title>La Mela</title>
+  <title>Sync</title>
   <style>
     :root {
       --bg-app: #0c090b;
@@ -303,10 +303,10 @@
     }
 
     button.mic-on,
-    button.shuffle-on {
+    button.mode-on {
       background: linear-gradient(135deg, rgba(244, 194, 210, 0.28), rgba(230, 166, 188, 0.16));
       color: var(--pink-soft);
-      border-color: var(--border-strong);
+      border-color: var(--pink-soft);
       box-shadow: none;
     }
 
@@ -316,15 +316,6 @@
       justify-content: space-between;
       gap: 10px;
       padding: 0 2px 6px;
-    }
-
-    button.shuffle-btn {
-      width: auto;
-      margin-top: 0;
-      padding: 6px 12px;
-      font-size: 12px;
-      font-weight: 700;
-      border-radius: 999px;
     }
 
     .row {
@@ -356,54 +347,58 @@
     }
 
     .player-panel {
-      background: linear-gradient(150deg, rgba(244, 194, 210, 0.14) 0%, rgba(28, 22, 26, 0.96) 65%, rgba(22, 18, 21, 0.98) 100%);
+      background: linear-gradient(155deg, rgba(244, 194, 210, 0.14) 0%, rgba(28, 22, 26, 0.97) 60%, rgba(20, 16, 19, 0.99) 100%);
       border: 1px solid var(--border-strong);
-      border-radius: 16px;
-      padding: 16px;
+      border-radius: 18px;
+      padding: 18px 16px 16px;
       margin-bottom: 12px;
     }
 
-    .player-cover {
-      width: 56px;
-      height: 56px;
-      border-radius: 12px;
+    .player-cover-stage {
+      width: 100%;
+      max-width: 276px;
+      aspect-ratio: 1 / 1;
+      margin: 0 auto 18px;
+      border-radius: 14px;
       background: #1a1417;
       border: 1px solid var(--border-strong);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
       overflow: hidden;
       display: grid;
       place-items: center;
-      flex-shrink: 0;
     }
 
-    .player-cover.is-default-logo-box {
+    .player-cover-stage.is-default-logo-box {
       background: #f2bccd;
-      border-color: rgba(248, 210, 222, 0.7);
+      border-color: rgba(248, 210, 222, 0.75);
     }
 
-    .player-cover img {
+    .player-cover-stage img {
       width: 100%;
       height: 100%;
       object-fit: cover;
     }
 
-    .player-cover img.is-default-logo {
+    .player-cover-stage img.is-default-logo {
       filter: contrast(1.06);
     }
 
-    .player-meta {
+    .player-track-header {
       display: flex;
       align-items: center;
-      gap: 13px;
+      justify-content: space-between;
+      gap: 10px;
       margin-bottom: 14px;
     }
 
     .player-info {
       min-width: 0;
+      flex: 1;
     }
 
     #trackTitle {
       margin: 0;
-      font-size: 17px;
+      font-size: 18px;
       font-weight: 700;
       letter-spacing: -0.02em;
       line-height: 1.25;
@@ -411,7 +406,7 @@
     }
 
     #trackArtist {
-      margin-top: 2px;
+      margin-top: 3px;
       font-size: 13px;
       font-weight: 500;
       color: var(--text-secondary);
@@ -434,22 +429,22 @@
       -webkit-appearance: none;
       appearance: none;
       width: 100%;
-      height: 4px;
+      height: 3px;
       border-radius: 999px;
-      background: linear-gradient(90deg, rgba(244, 194, 210, 0.45), rgba(244, 194, 210, 0.16));
+      background: linear-gradient(90deg, rgba(244, 194, 210, 0.55), rgba(244, 194, 210, 0.2));
       outline: none;
-      margin: 2px 0 8px;
+      margin: 4px 0 8px;
       cursor: pointer;
     }
 
     input[type="range"]#seekBar::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 14px;
-      height: 14px;
+      width: 13px;
+      height: 13px;
       border-radius: 50%;
       background: var(--accent-gradient);
-      border: 1px solid rgba(255, 255, 255, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.4);
       box-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
       cursor: pointer;
     }
@@ -457,7 +452,81 @@
     .time-row {
       font-size: 11px;
       font-variant-numeric: tabular-nums;
-      color: var(--text-dim);
+      color: var(--text-secondary);
+    }
+
+    .transport-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 14px;
+    }
+
+    button.transport-side {
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      margin-top: 0;
+      border-radius: 999px;
+      background: transparent;
+      border: 1px solid transparent;
+      box-shadow: none;
+      color: var(--text-secondary);
+      font-size: 16px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    button.transport-side:hover,
+    button.transport-side:active {
+      color: var(--pink-soft);
+      background: rgba(244, 194, 210, 0.1);
+    }
+
+    button.transport-side.mode-on {
+      color: var(--pink-soft);
+      background: rgba(244, 194, 210, 0.18);
+      border-color: var(--border-strong);
+    }
+
+    button.transport-step {
+      width: 48px;
+      height: 48px;
+      padding: 0;
+      margin-top: 0;
+      border-radius: 999px;
+      background: transparent;
+      border: 1px solid transparent;
+      box-shadow: none;
+      color: var(--text-primary);
+      font-size: 18px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    button.transport-step:hover,
+    button.transport-step:active {
+      background: rgba(244, 194, 210, 0.12);
+      color: var(--pink-soft);
+    }
+
+    button.transport-main {
+      width: 62px;
+      height: 62px;
+      padding: 0;
+      margin-top: 0;
+      border-radius: 999px;
+      background: var(--accent-gradient);
+      color: var(--accent-ink);
+      border: 1px solid rgba(248, 210, 222, 0.65);
+      box-shadow: 0 6px 20px rgba(232, 167, 189, 0.25);
+      font-size: 22px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
     }
 
     .quick-list {
@@ -554,30 +623,38 @@
         <div id="usersList" class="users-line">In attesa di altri utenti...</div>
 
         <div class="player-panel">
-          <div class="player-meta">
-            <div id="playerCoverBox" class="player-cover is-default-logo-box">
-              <img id="playerCoverImg" src="logo.jpg" alt="Copertina" class="is-default-logo" />
-            </div>
+          <div id="playerCoverBox" class="player-cover-stage is-default-logo-box">
+            <img id="playerCoverImg" src="logo.jpg" alt="Copertina" class="is-default-logo" />
+          </div>
+
+          <div class="player-track-header">
             <div class="player-info">
               <h2 id="trackTitle">Chill Lo-Fi Vibes</h2>
               <div id="trackArtist">Artista</div>
               <div id="duckStatus" class="duck-tag">Volume normale</div>
             </div>
           </div>
+
           <input id="seekBar" type="range" min="0" max="100" value="0" />
           <div class="row time-row">
             <span id="currentTime">0:00</span>
             <span id="totalTime">0:00</span>
           </div>
+
+          <div class="transport-row">
+            <button id="shuffleBtn" type="button" class="transport-side" title="Shuffle" aria-label="Shuffle">🔀</button>
+            <button id="prevTrackBtn" type="button" class="transport-step" title="Brano precedente" aria-label="Brano precedente">⏮</button>
+            <button id="playPauseBtn" type="button" class="transport-main" title="Play / Pausa sincronizzato" aria-label="Play / Pausa sincronizzato">▶</button>
+            <button id="nextTrackBtn" type="button" class="transport-step" title="Brano successivo" aria-label="Brano successivo">⏭</button>
+            <button id="repeatBtn" type="button" class="transport-side" title="Ripeti brano" aria-label="Ripeti brano">🔁</button>
+          </div>
         </div>
 
-        <button id="playPauseBtn">Play sincronizzato</button>
         <button id="localPlayPauseBtn" class="secondary">Play / Pausa solo per me</button>
 
         <div class="quick-list">
           <div class="mix-header">
             <span class="section-label">Mix brani</span>
-            <button id="shuffleBtn" type="button" class="secondary shuffle-btn">Shuffle: Off</button>
           </div>
           <div id="mixTracksContainer"></div>
         </div>
@@ -645,6 +722,7 @@
     let lkRoom = null;
     let micEnabled = false;
     let shuffleEnabled = false;
+    let repeatTrackEnabled = false;
     let currentTrackIndex = 0;
     let clockOffset = 0;
     let currentRoomId = '';
@@ -669,12 +747,26 @@
     audioEl.preload = 'auto';
     audioEl.volume = BASE_VOL;
 
-    function updateShuffleUI() {
-      const btn = document.getElementById('shuffleBtn');
+    function updatePlayPauseIcon() {
+      const btn = document.getElementById('playPauseBtn');
       if (!btn) return;
-      btn.textContent = shuffleEnabled ? 'Shuffle: On' : 'Shuffle: Off';
-      btn.classList.toggle('shuffle-on', shuffleEnabled);
-      btn.classList.toggle('secondary', !shuffleEnabled);
+      const isPlaying = !audioEl.paused;
+      btn.textContent = isPlaying ? '⏸' : '▶';
+      btn.title = isPlaying ? 'Pausa per tutti' : 'Play sincronizzato';
+      btn.setAttribute('aria-label', isPlaying ? 'Pausa per tutti' : 'Play sincronizzato');
+    }
+
+    function updateModeButtonsUI() {
+      const shuffleBtn = document.getElementById('shuffleBtn');
+      const repeatBtn = document.getElementById('repeatBtn');
+      if (shuffleBtn) {
+        shuffleBtn.classList.toggle('mode-on', shuffleEnabled);
+        shuffleBtn.setAttribute('aria-pressed', String(shuffleEnabled));
+      }
+      if (repeatBtn) {
+        repeatBtn.classList.toggle('mode-on', repeatTrackEnabled);
+        repeatBtn.setAttribute('aria-pressed', String(repeatTrackEnabled));
+      }
     }
 
     function highlightActiveMixTrack() {
@@ -760,7 +852,7 @@
       }
     }
 
-    function pickNextMixTrackIndex() {
+    function pickAdjacentMixTrackIndex(direction = 1) {
       if (!MIX_TRACKS.length) return 0;
       if (MIX_TRACKS.length === 1) return 0;
 
@@ -772,7 +864,7 @@
         return nextIdx;
       }
 
-      return (currentTrackIndex + 1) % MIX_TRACKS.length;
+      return (currentTrackIndex + direction + MIX_TRACKS.length) % MIX_TRACKS.length;
     }
 
     function updateMicButtonUI() {
@@ -806,6 +898,7 @@
       } catch (err) {
         console.warn('Riproduzione audio bloccata o in attesa di interazione:', err);
       }
+      updatePlayPauseIcon();
     }
 
     async function stopAndUnpublishLocalMic() {
@@ -869,12 +962,13 @@
       clockOffset = 0;
       currentTrackIndex = 0;
       shuffleEnabled = false;
-      updateShuffleUI();
+      repeatTrackEnabled = false;
+      updateModeButtonsUI();
       highlightActiveMixTrack();
       setNowPlayingMeta('Chill Lo-Fi Vibes', 'Artista', DEFAULT_COVER);
       setMicStatusMessage('Livello microfono: 0%', false);
       document.getElementById('usersList').textContent = 'In attesa di altri utenti...';
-      document.getElementById('playPauseBtn').textContent = 'Play sincronizzato';
+      updatePlayPauseIcon();
       document.getElementById('localPlayPauseBtn').textContent = 'Play / Pausa solo per me';
       document.getElementById('duckStatus').textContent = 'Volume normale';
       document.getElementById('duckStatus').classList.remove('is-ducked');
@@ -1102,7 +1196,6 @@
       preloadAudioSource(url);
       if (!socket || !socket.connected) {
         await safePlayAudio(url);
-        document.getElementById('playPauseBtn').textContent = 'Pausa per tutti';
         return;
       }
       socket.emit('playback_command', {
@@ -1111,6 +1204,14 @@
         trackUrl: url,
         trackPosition: 0
       });
+    }
+
+    async function stepMixTrack(direction = 1) {
+      if (!MIX_TRACKS.length) return;
+      const nextIdx = pickAdjacentMixTrackIndex(direction);
+      const track = MIX_TRACKS[nextIdx];
+      if (!track) return;
+      await triggerTrackPlay(track.title, track.artist, track.url, track.cover, nextIdx);
     }
 
     function renderMixTracks() {
@@ -1155,19 +1256,38 @@
 
     renderMixTracks();
     preloadAudioSource(DEFAULT_TRACK);
+    updatePlayPauseIcon();
+
+    audioEl.addEventListener('play', updatePlayPauseIcon);
+    audioEl.addEventListener('pause', updatePlayPauseIcon);
 
     audioEl.addEventListener('ended', async () => {
       if (!MIX_TRACKS.length) return;
-      const nextIdx = pickNextMixTrackIndex();
-      const nextTrack = MIX_TRACKS[nextIdx];
-      if (!nextTrack) return;
-      await triggerTrackPlay(nextTrack.title, nextTrack.artist, nextTrack.url, nextTrack.cover, nextIdx);
+      if (repeatTrackEnabled) {
+        const current = MIX_TRACKS[currentTrackIndex] || {
+          title: document.getElementById('trackTitle').textContent,
+          artist: document.getElementById('trackArtist').textContent,
+          cover: document.getElementById('playerCoverImg').src,
+          url: audioEl.src || DEFAULT_TRACK
+        };
+        await triggerTrackPlay(current.title, current.artist, current.url, current.cover, currentTrackIndex);
+        return;
+      }
+      await stepMixTrack(1);
     });
 
     document.getElementById('shuffleBtn').addEventListener('click', () => {
       shuffleEnabled = !shuffleEnabled;
-      updateShuffleUI();
+      updateModeButtonsUI();
     });
+
+    document.getElementById('repeatBtn').addEventListener('click', () => {
+      repeatTrackEnabled = !repeatTrackEnabled;
+      updateModeButtonsUI();
+    });
+
+    document.getElementById('prevTrackBtn').addEventListener('click', () => stepMixTrack(-1));
+    document.getElementById('nextTrackBtn').addEventListener('click', () => stepMixTrack(1));
 
     audioEl.addEventListener('timeupdate', () => {
       if (isSeeking || !audioEl.duration) return;
@@ -1207,11 +1327,10 @@
       if (!socket || !socket.connected) {
         if (action === 'PLAY') {
           await safePlayAudio(audioEl.src || DEFAULT_TRACK);
-          document.getElementById('playPauseBtn').textContent = 'Pausa per tutti';
         } else {
           audioEl.pause();
-          document.getElementById('playPauseBtn').textContent = 'Play sincronizzato';
         }
+        updatePlayPauseIcon();
         return;
       }
       socket.emit('playback_command', {
@@ -1330,11 +1449,10 @@
           }
           if (action === 'PLAY') {
             await safePlayAudio(trackUrl || audioEl.src || DEFAULT_TRACK);
-            document.getElementById('playPauseBtn').textContent = 'Pausa per tutti';
           } else {
             audioEl.pause();
-            document.getElementById('playPauseBtn').textContent = 'Play sincronizzato';
           }
+          updatePlayPauseIcon();
         }, delay);
       });
 
