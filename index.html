@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="La Mela Sync" />
-  <link rel="apple-touch-icon" href="logo.jpg" />
-  <link rel="icon" type="image/jpeg" href="logo.jpg" />
+  <link rel="apple-touch-icon" href="logo.JPG" />
+  <link rel="icon" type="image/jpeg" href="logo.JPG" />
   <link rel="manifest" href="manifest.json" />
   <title>La Mela Sync</title>
   <style>
@@ -56,13 +56,15 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
       padding: 4px 2px 16px;
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 11px;
+      flex-shrink: 0;
     }
 
     .brand-logo-wrap {
@@ -91,6 +93,52 @@
       font-weight: 700;
       letter-spacing: -0.025em;
       color: var(--text-primary);
+    }
+
+    .header-room-bar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .header-room-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      min-width: 0;
+    }
+
+    .room-pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--pink-soft);
+      background: linear-gradient(135deg, rgba(244, 194, 210, 0.16), rgba(34, 26, 30, 0.94));
+      border: 1px solid var(--border-strong);
+      padding: 4px 9px;
+      border-radius: 999px;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-users-line {
+      color: var(--text-secondary);
+      font-size: 11px;
+      margin-top: 3px;
+      line-height: 1.25;
+      max-width: 190px;
+      text-align: right;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .card {
@@ -204,13 +252,14 @@
     button.leave-btn {
       width: auto;
       margin-top: 0;
-      padding: 7px 13px;
+      padding: 7px 12px;
       font-size: 12px;
       font-weight: 600;
       color: var(--pink-soft);
       background: linear-gradient(135deg, rgba(244, 194, 210, 0.14), rgba(35, 27, 31, 0.95));
       border: 1px solid var(--border-hairline);
       box-shadow: none;
+      flex-shrink: 0;
     }
 
     button.leave-btn:hover,
@@ -326,27 +375,6 @@
       gap: 10px;
       align-items: center;
       justify-content: space-between;
-    }
-
-    .room-pill {
-      display: inline-flex;
-      align-items: center;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      color: var(--pink-soft);
-      background: linear-gradient(135deg, rgba(244, 194, 210, 0.16), rgba(34, 26, 30, 0.94));
-      border: 1px solid var(--border-strong);
-      padding: 6px 11px;
-      border-radius: 999px;
-    }
-
-    .users-line {
-      color: var(--text-secondary);
-      font-size: 13px;
-      margin: 12px 2px 16px;
-      line-height: 1.4;
     }
 
     .player-panel {
@@ -608,9 +636,17 @@
     <header class="app-header">
       <div class="brand">
         <div class="brand-logo-wrap">
-          <img src="logo.jpg" alt="La Mela Sync" class="brand-logo" />
+          <img src="logo.JPG" alt="La Mela Sync" class="brand-logo" />
         </div>
         <h1>Sync</h1>
+      </div>
+
+      <div id="headerRoomBar" class="header-room-bar" style="display: none;">
+        <div class="header-room-meta">
+          <span id="roomLabel" class="room-pill">Stanza</span>
+          <div id="usersList" class="header-users-line">In attesa...</div>
+        </div>
+        <button id="leaveBtn" type="button" class="leave-btn">Esci</button>
       </div>
     </header>
 
@@ -628,15 +664,9 @@
 
     <div id="roomView" style="display: none;">
       <div class="card">
-        <div class="row">
-          <span id="roomLabel" class="room-pill">Stanza</span>
-          <button id="leaveBtn" type="button" class="leave-btn">Esci</button>
-        </div>
-        <div id="usersList" class="users-line">In attesa di altri utenti...</div>
-
         <div class="player-panel">
           <div id="playerCoverBox" class="player-cover-stage is-default-logo-box">
-            <img id="playerCoverImg" src="logo.jpg" alt="Copertina" class="is-default-logo" />
+            <img id="playerCoverImg" src="logo.JPG" alt="Copertina" class="is-default-logo" />
           </div>
 
           <div class="player-track-header">
@@ -719,7 +749,7 @@
     }
 
     const SERVER_URL = 'https://syncbeat-server-fyxy.onrender.com';
-    const DEFAULT_COVER = 'logo.jpg';
+    const DEFAULT_COVER = 'logo.JPG';
     const DEFAULT_TRACK = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
 
     const MIX_TRACKS = [
@@ -1002,7 +1032,9 @@
       highlightActiveMixTrack();
       setNowPlayingMeta('Chill Lo-Fi Vibes', 'Artista', DEFAULT_COVER);
       setMicStatusMessage('Livello microfono: 0%', false);
-      document.getElementById('usersList').textContent = 'In attesa di altri utenti...';
+      document.getElementById('usersList').textContent = 'In attesa...';
+      document.getElementById('usersList').title = '';
+      document.getElementById('headerRoomBar').style.display = 'none';
       updatePlayPauseIcon();
       document.getElementById('localPlayPauseBtn').textContent = 'Play / Pausa solo per me';
       document.getElementById('duckStatus').textContent = 'Volume normale';
@@ -1451,6 +1483,7 @@
 
       document.getElementById('lobby').style.display = 'none';
       document.getElementById('roomView').style.display = 'block';
+      document.getElementById('headerRoomBar').style.display = 'flex';
       document.getElementById('roomLabel').textContent = `Stanza ${currentRoomId}`;
 
       socket = io(SERVER_URL);
@@ -1464,8 +1497,10 @@
       });
 
       socket.on('users_update', (users) => {
-        document.getElementById('usersList').textContent =
-          'In ascolto: ' + users.map(u => u.username).join(', ');
+        const names = users.map(u => u.username).join(', ');
+        const el = document.getElementById('usersList');
+        el.textContent = names ? `(${users.length}) ${names}` : 'In attesa...';
+        el.title = names ? `In ascolto: ${names}` : '';
       });
 
       socket.on('sync_playback', async ({ action, trackUrl, trackPosition, executeAtServerTime }) => {
