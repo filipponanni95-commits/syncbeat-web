@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#0c090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Sync" />
-  <link rel="apple-touch-icon" href="logo.JPG" />
-  <link rel="icon" type="image/jpeg" href="logo.JPG" />
+  <meta name="apple-mobile-web-app-title" content="La Mela Sync" />
+  <link rel="apple-touch-icon" href="logo.jpg" />
+  <link rel="icon" type="image/jpeg" href="logo.jpg" />
   <link rel="manifest" href="manifest.json" />
-  <title>Sync</title>
+  <title>La Mela Sync</title>
   <style>
     :root {
       --bg-app: #0c090b;
@@ -87,7 +87,7 @@
 
     h1 {
       margin: 0;
-      font-size: 19px;
+      font-size: 20px;
       font-weight: 700;
       letter-spacing: -0.025em;
       color: var(--text-primary);
@@ -247,9 +247,12 @@
     }
 
     button.track-btn::after {
-      content: "▶";
-      font-size: 11px;
-      color: var(--pink-soft);
+      content: "";
+      width: 0;
+      height: 0;
+      border-style: solid;
+      border-width: 5px 0 5px 8px;
+      border-color: transparent transparent transparent var(--pink-soft);
       flex-shrink: 0;
     }
 
@@ -473,7 +476,6 @@
       border: 1px solid transparent;
       box-shadow: none;
       color: var(--text-secondary);
-      font-size: 16px;
       display: grid;
       place-items: center;
       flex-shrink: 0;
@@ -501,7 +503,6 @@
       border: 1px solid transparent;
       box-shadow: none;
       color: var(--text-primary);
-      font-size: 18px;
       display: grid;
       place-items: center;
       flex-shrink: 0;
@@ -523,10 +524,21 @@
       color: var(--accent-ink);
       border: 1px solid rgba(248, 210, 222, 0.65);
       box-shadow: 0 6px 20px rgba(232, 167, 189, 0.25);
-      font-size: 22px;
       display: grid;
       place-items: center;
       flex-shrink: 0;
+    }
+
+    .transport-icon {
+      width: 20px;
+      height: 20px;
+      display: block;
+      fill: currentColor;
+    }
+
+    .transport-main .transport-icon {
+      width: 24px;
+      height: 24px;
     }
 
     .quick-list {
@@ -596,9 +608,9 @@
     <header class="app-header">
       <div class="brand">
         <div class="brand-logo-wrap">
-          <img src="logo.jpg" alt="La Mela" class="brand-logo" />
+          <img src="logo.jpg" alt="La Mela Sync" class="brand-logo" />
         </div>
-        <h1>La Mela</h1>
+        <h1>Sync</h1>
       </div>
     </header>
 
@@ -642,11 +654,31 @@
           </div>
 
           <div class="transport-row">
-            <button id="shuffleBtn" type="button" class="transport-side" title="Shuffle" aria-label="Shuffle">🔀</button>
-            <button id="prevTrackBtn" type="button" class="transport-step" title="Brano precedente" aria-label="Brano precedente">⏮</button>
-            <button id="playPauseBtn" type="button" class="transport-main" title="Play / Pausa sincronizzato" aria-label="Play / Pausa sincronizzato">▶</button>
-            <button id="nextTrackBtn" type="button" class="transport-step" title="Brano successivo" aria-label="Brano successivo">⏭</button>
-            <button id="repeatBtn" type="button" class="transport-side" title="Ripeti brano" aria-label="Ripeti brano">🔁</button>
+            <button id="shuffleBtn" type="button" class="transport-side" title="Shuffle" aria-label="Shuffle">
+              <svg class="transport-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M17 3h4v4h-2V6.41l-3.29 3.3-1.42-1.42L17.59 5H17V3zM4 6h3.59l3.12 3.12-1.42 1.42L6.76 8H4V6zm10.29 8.46 1.42-1.42L19 16.34V15h2v4h-4v-2h.59l-3.3-2.54zM4 16h2.76l3.53-3.53 1.42 1.42L7.59 18H4v-2z"/>
+              </svg>
+            </button>
+            <button id="prevTrackBtn" type="button" class="transport-step" title="Brano precedente" aria-label="Brano precedente">
+              <svg class="transport-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6h2v12H6V6zm3.5 6 8.5 6V6l-8.5 6z"/>
+              </svg>
+            </button>
+            <button id="playPauseBtn" type="button" class="transport-main" title="Play sincronizzato" aria-label="Play sincronizzato">
+              <svg id="playPauseIcon" class="transport-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 5.5v13l11-6.5-11-6.5z"/>
+              </svg>
+            </button>
+            <button id="nextTrackBtn" type="button" class="transport-step" title="Brano successivo" aria-label="Brano successivo">
+              <svg class="transport-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
+              </svg>
+            </button>
+            <button id="repeatBtn" type="button" class="transport-side" title="Ripeti brano" aria-label="Ripeti brano">
+              <svg class="transport-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/>
+              </svg>
+            </button>
           </div>
         </div>
 
@@ -749,9 +781,12 @@
 
     function updatePlayPauseIcon() {
       const btn = document.getElementById('playPauseBtn');
-      if (!btn) return;
+      const icon = document.getElementById('playPauseIcon');
+      if (!btn || !icon) return;
       const isPlaying = !audioEl.paused;
-      btn.textContent = isPlaying ? '⏸' : '▶';
+      icon.innerHTML = isPlaying
+        ? '<path d="M6.5 5.5h3.5v13H6.5v-13zm7.5 0h3.5v13H14v-13z"/>'
+        : '<path d="M8 5.5v13l11-6.5-11-6.5z"/>';
       btn.title = isPlaying ? 'Pausa per tutti' : 'Play sincronizzato';
       btn.setAttribute('aria-label', isPlaying ? 'Pausa per tutti' : 'Play sincronizzato');
     }
