@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0d090b" />
+  <meta name="theme-color" content="#0c090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="La Mela" />
@@ -69,7 +69,7 @@
       width: 44px;
       height: 44px;
       border-radius: 12px;
-      background: linear-gradient(145deg, #f9d7e2 0%, #f0b6ca 100%);
+      background: #f2bccd;
       border: 1px solid rgba(248, 210, 222, 0.65);
       box-shadow: 0 4px 16px rgba(244, 194, 210, 0.18);
       overflow: hidden;
@@ -82,7 +82,7 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
-      filter: invert(1) contrast(1.25);
+      filter: contrast(1.06);
     }
 
     h1 {
@@ -241,6 +241,11 @@
       border-color: var(--border-strong);
     }
 
+    button.track-btn.is-playing {
+      border-color: var(--pink-soft);
+      background: var(--surface-hover);
+    }
+
     button.track-btn::after {
       content: "▶";
       font-size: 11px;
@@ -267,9 +272,9 @@
     }
 
     .track-thumb.is-default-logo {
-      background: linear-gradient(145deg, #f9d7e2 0%, #f0b6ca 100%);
+      background: #f2bccd;
       border-color: rgba(248, 210, 222, 0.65);
-      filter: invert(1) contrast(1.25);
+      filter: contrast(1.06);
     }
 
     .track-meta {
@@ -297,11 +302,29 @@
       text-overflow: ellipsis;
     }
 
-    button.mic-on {
+    button.mic-on,
+    button.shuffle-on {
       background: linear-gradient(135deg, rgba(244, 194, 210, 0.28), rgba(230, 166, 188, 0.16));
       color: var(--pink-soft);
       border-color: var(--border-strong);
       box-shadow: none;
+    }
+
+    .mix-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 2px 6px;
+    }
+
+    button.shuffle-btn {
+      width: auto;
+      margin-top: 0;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 999px;
     }
 
     .row {
@@ -353,7 +376,7 @@
     }
 
     .player-cover.is-default-logo-box {
-      background: linear-gradient(145deg, #f9d7e2 0%, #f0b6ca 100%);
+      background: #f2bccd;
       border-color: rgba(248, 210, 222, 0.7);
     }
 
@@ -364,7 +387,7 @@
     }
 
     .player-cover img.is-default-logo {
-      filter: invert(1) contrast(1.25);
+      filter: contrast(1.06);
     }
 
     .player-meta {
@@ -449,7 +472,6 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      padding: 0 4px 6px;
     }
 
     details.extra-sources {
@@ -553,8 +575,11 @@
         <button id="localPlayPauseBtn" class="secondary">Play / Pausa solo per me</button>
 
         <div class="quick-list">
-          <div class="section-label">Brani rapidi</div>
-          <div id="quickTracksContainer"></div>
+          <div class="mix-header">
+            <span class="section-label">Mix brani</span>
+            <button id="shuffleBtn" type="button" class="secondary shuffle-btn">Shuffle: Off</button>
+          </div>
+          <div id="mixTracksContainer"></div>
         </div>
 
         <details class="extra-sources">
@@ -588,7 +613,7 @@
     const DEFAULT_COVER = 'logo.jpg';
     const DEFAULT_TRACK = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
 
-    const QUICK_TRACKS = [
+    const MIX_TRACKS = [
       {
         title: 'A Place For My Head',
         artist: 'Linking Park',
@@ -619,6 +644,8 @@
     let socket = null;
     let lkRoom = null;
     let micEnabled = false;
+    let shuffleEnabled = false;
+    let currentTrackIndex = 0;
     let clockOffset = 0;
     let currentRoomId = '';
     let currentUsername = '';
@@ -641,6 +668,21 @@
     audioEl.playsInline = true;
     audioEl.preload = 'auto';
     audioEl.volume = BASE_VOL;
+
+    function updateShuffleUI() {
+      const btn = document.getElementById('shuffleBtn');
+      if (!btn) return;
+      btn.textContent = shuffleEnabled ? 'Shuffle: On' : 'Shuffle: Off';
+      btn.classList.toggle('shuffle-on', shuffleEnabled);
+      btn.classList.toggle('secondary', !shuffleEnabled);
+    }
+
+    function highlightActiveMixTrack() {
+      const buttons = document.querySelectorAll('#mixTracksContainer .track-btn');
+      buttons.forEach((btn, idx) => {
+        btn.classList.toggle('is-playing', idx === currentTrackIndex);
+      });
+    }
 
     function setMicStatusMessage(msg, isError = false) {
       const el = document.getElementById('micLevelText');
@@ -709,10 +751,28 @@
 
     function syncMetaFromUrl(url) {
       if (!url) return;
-      const matched = QUICK_TRACKS.find((t) => t.url === url);
-      if (matched) {
+      const idx = MIX_TRACKS.findIndex((t) => t.url === url);
+      if (idx !== -1) {
+        currentTrackIndex = idx;
+        const matched = MIX_TRACKS[idx];
         setNowPlayingMeta(matched.title, matched.artist, matched.cover);
+        highlightActiveMixTrack();
       }
+    }
+
+    function pickNextMixTrackIndex() {
+      if (!MIX_TRACKS.length) return 0;
+      if (MIX_TRACKS.length === 1) return 0;
+
+      if (shuffleEnabled) {
+        let nextIdx = Math.floor(Math.random() * MIX_TRACKS.length);
+        if (nextIdx === currentTrackIndex) {
+          nextIdx = (currentTrackIndex + 1) % MIX_TRACKS.length;
+        }
+        return nextIdx;
+      }
+
+      return (currentTrackIndex + 1) % MIX_TRACKS.length;
     }
 
     function updateMicButtonUI() {
@@ -807,6 +867,10 @@
 
       currentRoomId = '';
       clockOffset = 0;
+      currentTrackIndex = 0;
+      shuffleEnabled = false;
+      updateShuffleUI();
+      highlightActiveMixTrack();
       setNowPlayingMeta('Chill Lo-Fi Vibes', 'Artista', DEFAULT_COVER);
       setMicStatusMessage('Livello microfono: 0%', false);
       document.getElementById('usersList').textContent = 'In attesa di altri utenti...';
@@ -1028,9 +1092,13 @@
       evaluateDuckingState();
     }
 
-    async function triggerTrackPlay(title, artist, url, coverUrl = DEFAULT_COVER) {
+    async function triggerTrackPlay(title, artist, url, coverUrl = DEFAULT_COVER, trackIndex = null) {
       if (!url) return;
+      if (typeof trackIndex === 'number') {
+        currentTrackIndex = trackIndex;
+      }
       setNowPlayingMeta(title, artist, coverUrl);
+      highlightActiveMixTrack();
       preloadAudioSource(url);
       if (!socket || !socket.connected) {
         await safePlayAudio(url);
@@ -1045,14 +1113,14 @@
       });
     }
 
-    function renderQuickTracks() {
-      const container = document.getElementById('quickTracksContainer');
+    function renderMixTracks() {
+      const container = document.getElementById('mixTracksContainer');
       if (!container) return;
       container.innerHTML = '';
-      QUICK_TRACKS.forEach((track) => {
+      MIX_TRACKS.forEach((track, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'track-btn';
+        btn.className = 'track-btn' + (idx === currentTrackIndex ? ' is-playing' : '');
 
         const left = document.createElement('span');
         left.className = 'track-left';
@@ -1080,13 +1148,26 @@
         left.appendChild(meta);
         btn.appendChild(left);
 
-        btn.addEventListener('click', () => triggerTrackPlay(track.title, track.artist, track.url, track.cover));
+        btn.addEventListener('click', () => triggerTrackPlay(track.title, track.artist, track.url, track.cover, idx));
         container.appendChild(btn);
       });
     }
 
-    renderQuickTracks();
+    renderMixTracks();
     preloadAudioSource(DEFAULT_TRACK);
+
+    audioEl.addEventListener('ended', async () => {
+      if (!MIX_TRACKS.length) return;
+      const nextIdx = pickNextMixTrackIndex();
+      const nextTrack = MIX_TRACKS[nextIdx];
+      if (!nextTrack) return;
+      await triggerTrackPlay(nextTrack.title, nextTrack.artist, nextTrack.url, nextTrack.cover, nextIdx);
+    });
+
+    document.getElementById('shuffleBtn').addEventListener('click', () => {
+      shuffleEnabled = !shuffleEnabled;
+      updateShuffleUI();
+    });
 
     audioEl.addEventListener('timeupdate', () => {
       if (isSeeking || !audioEl.duration) return;
@@ -1145,7 +1226,7 @@
       const url = document.getElementById('audioUrlInput').value.trim();
       if (!url) return alert('Inserisci un link audio diretto.');
       const title = decodeURIComponent(url.split('/').pop().split('?')[0] || 'Traccia da link');
-      await triggerTrackPlay(title, 'Link esterno', url, DEFAULT_COVER);
+      await triggerTrackPlay(title, 'Link esterno', url, DEFAULT_COVER, null);
     });
 
     document.getElementById('fileInput').addEventListener('change', async (e) => {
