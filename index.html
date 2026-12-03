@@ -467,6 +467,10 @@
       font-weight: 500;
       margin-top: 2px;
     }
+
+    .mic-level.is-error {
+      color: var(--text-primary);
+    }
   </style>
 </head>
 <body>
@@ -557,7 +561,6 @@
     const DEFAULT_COVER = 'logo.jpg';
     const DEFAULT_TRACK = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
 
-    // Sostituisci i valori di "cover" con i link immagine o i file caricati su GitHub (es. 'cover1.jpg')
     const QUICK_TRACKS = [
       {
         title: 'A Place For My Head',
@@ -581,7 +584,8 @@
 
     const BASE_VOL = 0.85;
     const DUCK_VOL = 0.20;
-    const VOICE_THRESHOLD = 0.06;
+    const VOICE_THRESHOLD = 0.05;
+    const REMOTE_VOICE_THRESHOLD = 0.05;
     const VOICE_HOLD_MS = 140;
     const RELEASE_DELAY_MS = 350;
 
@@ -608,7 +612,45 @@
 
     const audioEl = new Audio();
     audioEl.playsInline = true;
+    audioEl.preload = 'auto';
     audioEl.volume = BASE_VOL;
+
+    function setMicStatusMessage(msg, isError = false) {
+      const el = document.getElementById('micLevelText');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.toggle('is-error', isError);
+    }
+
+    function preloadAudioSource(url) {
+      if (!url) return;
+      if (audioEl.src !== url) {
+        audioEl.src = url;
+      }
+      audioEl.preload = 'auto';
+      audioEl.load();
+    }
+
+    function waitForAudioReady(targetEl, timeoutMs = 1500) {
+      return new Promise((resolve) => {
+        if (!targetEl || targetEl.readyState >= 2) {
+          resolve();
+          return;
+        }
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          targetEl.removeEventListener('canplay', finish);
+          targetEl.removeEventListener('loadeddata', finish);
+          resolve();
+        };
+        const timer = setTimeout(finish, timeoutMs);
+        targetEl.addEventListener('canplay', finish, { once: true });
+        targetEl.addEventListener('loadeddata', finish, { once: true });
+      });
+    }
 
     function applyCoverToImg(imgEl, coverUrl) {
       const target = coverUrl || DEFAULT_COVER;
@@ -660,14 +702,16 @@
     async function safePlayAudio(url) {
       const targetUrl = url || audioEl.src || DEFAULT_TRACK;
       if (audioEl.src !== targetUrl) {
-        audioEl.src = targetUrl;
-        audioEl.load();
+        preloadAudioSource(targetUrl);
       }
       syncMetaFromUrl(targetUrl);
       audioEl.volume = isDuckingActive ? DUCK_VOL : BASE_VOL;
+      await waitForAudioReady(audioEl);
       try {
         await audioEl.play();
-      } catch (_) {}
+      } catch (err) {
+        console.warn('Riproduzione audio bloccata o in attesa di interazione:', err);
+      }
     }
 
     async function stopAndUnpublishLocalMic() {
@@ -730,6 +774,7 @@
       currentRoomId = '';
       clockOffset = 0;
       setNowPlayingMeta('Chill Lo-Fi Vibes', 'Artista', DEFAULT_COVER);
+      setMicStatusMessage('Livello microfono: 0%', false);
       document.getElementById('usersList').textContent = 'In attesa di altri utenti...';
       document.getElementById('playPauseBtn').textContent = 'Play sincronizzato';
       document.getElementById('localPlayPauseBtn').textContent = 'Play / Pausa solo per me';
@@ -746,11 +791,11 @@
         body: JSON.stringify({ roomId: currentRoomId, username: currentUsername })
       });
       if (!tokenRes.ok) {
-        throw new Error(`HTTP ${tokenRes.status}`);
+        throw new Error(`Token voce non disponibile (HTTP ${tokenRes.status})`);
       }
       const data = await tokenRes.json();
       if (!data.token || !data.serverUrl) {
-        throw new Error('Configurazione voce incompleta');
+        throw new Error('Configurazione voce incompleta dal server');
       }
 
       if (lkRoom) {
@@ -765,7 +810,10 @@
       lkRoom.on(LivekitClient.RoomEvent.TrackSubscribed, (track) => {
         if (track.kind === LivekitClient.Track.Kind.Audio) {
           const el = track.attach();
+          el.autoplay = true;
+          el.playsInline = true;
           document.body.appendChild(el);
+          el.play().catch(() => {});
         }
       });
 
@@ -777,7 +825,7 @@
 
       lkRoom.on(LivekitClient.RoomEvent.ActiveSpeakersChanged, (speakers) => {
         const remoteSpeaking = speakers.some(
-          (s) => s.identity !== lkRoom.localParticipant.identity && s.audioLevel > 0.15
+          (s) => s.identity !== lkRoom.localParticipant.identity && s.audioLevel > REMOTE_VOICE_THRESHOLD
         );
         remoteSpeakerActive = remoteSpeaking;
         evaluateDuckingState();
@@ -787,6 +835,7 @@
         micEnabled = false;
         stopLocalMicMonitor();
         updateMicButtonUI();
+        setMicStatusMessage('Connessione vocale disconnessa', true);
       });
 
       await lkRoom.connect(data.serverUrl, data.token);
@@ -869,6 +918,8 @@
       if (!mediaStreamTrack || !micAudioCtx) {
         if (attempt < 8) {
           micMonitorRetryTimer = setTimeout(() => startLocalMicMonitor(attempt + 1), 250);
+        } else {
+          setMicStatusMessage('Microfono attivo, ma traccia audio non rilevata', true);
         }
         return;
       }
@@ -881,7 +932,8 @@
         micAnalyser.smoothingTimeConstant = 0.75;
         micSource.connect(micAnalyser);
         micDataArray = new Uint8Array(micAnalyser.fftSize);
-      } catch (_) {
+      } catch (err) {
+        setMicStatusMessage(`Errore analisi microfono: ${err.message || 'non disponibile'}`, true);
         return;
       }
 
@@ -901,7 +953,7 @@
         }
         const rms = Math.sqrt(sumSquares / micDataArray.length);
         const pct = Math.min(100, Math.round(rms * 300));
-        document.getElementById('micLevelText').textContent = `Livello microfono: ${pct}%`;
+        setMicStatusMessage(`Livello microfono: ${pct}%`, false);
 
         const now = performance.now();
         if (rms >= VOICE_THRESHOLD) {
@@ -938,13 +990,14 @@
       micDataArray = null;
       localVoiceDetected = false;
       aboveThresholdSince = null;
-      document.getElementById('micLevelText').textContent = 'Livello microfono: 0%';
+      setMicStatusMessage('Livello microfono: 0%', false);
       evaluateDuckingState();
     }
 
     async function triggerTrackPlay(title, artist, url, coverUrl = DEFAULT_COVER) {
       if (!url) return;
       setNowPlayingMeta(title, artist, coverUrl);
+      preloadAudioSource(url);
       if (!socket || !socket.connected) {
         await safePlayAudio(url);
         document.getElementById('playPauseBtn').textContent = 'Pausa per tutti';
@@ -999,6 +1052,7 @@
     }
 
     renderQuickTracks();
+    preloadAudioSource(DEFAULT_TRACK);
 
     audioEl.addEventListener('timeupdate', () => {
       if (isSeeking || !audioEl.duration) return;
@@ -1072,6 +1126,7 @@
         });
         const data = await res.json();
         if (data.trackUrl) {
+          preloadAudioSource(data.trackUrl);
           setNowPlayingMeta(data.title || file.name, 'File caricato', data.coverUrl || DEFAULT_COVER);
           if (socket && socket.connected) {
             socket.emit('playback_command', {
@@ -1084,7 +1139,9 @@
             await safePlayAudio(data.trackUrl);
           }
         }
-      } catch (_) {}
+      } catch (err) {
+        console.warn('Errore upload traccia:', err);
+      }
     });
 
     document.getElementById('micBtn').addEventListener('click', async () => {
@@ -1097,16 +1154,22 @@
           return;
         }
 
+        setMicStatusMessage('Connessione microfono in corso...', false);
         const connected = await ensureLiveKitConnected();
-        if (!connected || !lkRoom) return;
+        if (!connected || !lkRoom) {
+          throw new Error('Impossibile collegarsi alla stanza vocale');
+        }
 
         await stopAndUnpublishLocalMic();
         await lkRoom.localParticipant.setMicrophoneEnabled(true);
         micEnabled = true;
         updateMicButtonUI();
+        setMicStatusMessage('Livello microfono: 0%', false);
         startLocalMicMonitor(0);
-      } catch (_) {
+      } catch (err) {
         await stopAndUnpublishLocalMic();
+        const reason = err && err.message ? err.message : 'Permesso microfono negato o non disponibile';
+        setMicStatusMessage(`Errore microfono: ${reason}`, true);
       }
     });
 
@@ -1137,12 +1200,16 @@
       });
 
       socket.on('sync_playback', async ({ action, trackUrl, trackPosition, executeAtServerTime }) => {
+        if (trackUrl && audioEl.src !== trackUrl) {
+          preloadAudioSource(trackUrl);
+        }
+        syncMetaFromUrl(trackUrl);
+
         const delay = Math.max(0, executeAtServerTime - (Date.now() + clockOffset));
         setTimeout(async () => {
           if (trackUrl && audioEl.src !== trackUrl) {
-            audioEl.src = trackUrl;
+            preloadAudioSource(trackUrl);
           }
-          syncMetaFromUrl(trackUrl);
           if (typeof trackPosition === 'number') {
             audioEl.currentTime = trackPosition;
           }
@@ -1158,7 +1225,9 @@
 
       try {
         await connectLiveKitRoom();
-      } catch (_) {}
+      } catch (err) {
+        setMicStatusMessage(`Voce non connessa: ${err.message || 'controlla rete/server'}`, true);
+      }
     });
   </script>
 </body>
