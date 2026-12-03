@@ -45,6 +45,7 @@
       margin: 0;
       padding: 20px 16px 44px;
       min-height: 100vh;
+      transition: background 1.2s ease, color 0.8s ease;
     }
 
     .app-shell {
@@ -127,6 +128,7 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      transition: color 1s ease, border-color 1s ease, background 1s ease;
     }
 
     .header-users-line {
@@ -148,6 +150,7 @@
       padding: 18px;
       margin-bottom: 14px;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      transition: background 1.2s ease, border-color 1s ease;
     }
 
     .card-title {
@@ -183,7 +186,7 @@
       font-size: 15px;
       margin-top: 6px;
       outline: none;
-      transition: border-color 0.15s ease, background 0.15s ease;
+      transition: border-color 0.2s ease, background 1s ease;
     }
 
     input:focus {
@@ -205,7 +208,7 @@
     input[type="file"]::file-selector-button {
       background: var(--accent-gradient);
       color: var(--accent-ink);
-      border: 1px solid rgba(248, 210, 222, 0.5);
+      border: 1px solid var(--border-strong);
       border-radius: 8px;
       padding: 6px 11px;
       margin-right: 10px;
@@ -218,7 +221,7 @@
       width: 100%;
       padding: 13px 16px;
       border-radius: 999px;
-      border: 1px solid rgba(248, 210, 222, 0.45);
+      border: 1px solid var(--border-strong);
       font-size: 14px;
       font-weight: 700;
       letter-spacing: -0.01em;
@@ -226,8 +229,8 @@
       cursor: pointer;
       color: var(--accent-ink);
       background: var(--accent-gradient);
-      box-shadow: 0 4px 16px rgba(232, 167, 189, 0.18);
-      transition: transform 0.1s ease, background 0.15s ease, opacity 0.15s ease;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+      transition: transform 0.1s ease, background 1s ease, border-color 1s ease, color 1s ease, opacity 0.15s ease;
     }
 
     button:active {
@@ -256,7 +259,7 @@
       font-size: 12px;
       font-weight: 600;
       color: var(--pink-soft);
-      background: linear-gradient(135deg, rgba(244, 194, 210, 0.14), rgba(35, 27, 31, 0.95));
+      background: var(--surface-2);
       border: 1px solid var(--border-hairline);
       box-shadow: none;
       flex-shrink: 0;
@@ -356,7 +359,7 @@
 
     button.mic-on,
     button.mode-on {
-      background: linear-gradient(135deg, rgba(244, 194, 210, 0.28), rgba(230, 166, 188, 0.16));
+      background: var(--active-pink);
       color: var(--pink-soft);
       border-color: var(--pink-soft);
       box-shadow: none;
@@ -378,11 +381,12 @@
     }
 
     .player-panel {
-      background: linear-gradient(155deg, rgba(244, 194, 210, 0.14) 0%, rgba(28, 22, 26, 0.97) 60%, rgba(20, 16, 19, 0.99) 100%);
+      background: var(--surface-2);
       border: 1px solid var(--border-strong);
       border-radius: 18px;
       padding: 18px 16px 16px;
       margin-bottom: 12px;
+      transition: background 1.2s ease, border-color 1s ease;
     }
 
     .player-cover-stage {
@@ -397,6 +401,7 @@
       overflow: hidden;
       display: grid;
       place-items: center;
+      transition: border-color 1s ease;
     }
 
     .player-cover-stage.is-default-logo-box {
@@ -450,6 +455,7 @@
       font-size: 12px;
       font-weight: 600;
       color: var(--text-dim);
+      transition: color 1s ease;
     }
 
     .duck-tag.is-ducked {
@@ -462,10 +468,11 @@
       width: 100%;
       height: 3px;
       border-radius: 999px;
-      background: linear-gradient(90deg, rgba(244, 194, 210, 0.55), rgba(244, 194, 210, 0.2));
+      background: var(--active-pink);
       outline: none;
       margin: 4px 0 8px;
       cursor: pointer;
+      transition: background 1s ease;
     }
 
     input[type="range"]#seekBar::-webkit-slider-thumb {
@@ -512,12 +519,12 @@
     button.transport-side:hover,
     button.transport-side:active {
       color: var(--pink-soft);
-      background: rgba(244, 194, 210, 0.1);
+      background: var(--active-pink);
     }
 
     button.transport-side.mode-on {
       color: var(--pink-soft);
-      background: rgba(244, 194, 210, 0.18);
+      background: var(--active-pink);
       border-color: var(--border-strong);
     }
 
@@ -538,7 +545,7 @@
 
     button.transport-step:hover,
     button.transport-step:active {
-      background: rgba(244, 194, 210, 0.12);
+      background: var(--active-pink);
       color: var(--pink-soft);
     }
 
@@ -550,8 +557,8 @@
       border-radius: 999px;
       background: var(--accent-gradient);
       color: var(--accent-ink);
-      border: 1px solid rgba(248, 210, 222, 0.65);
-      box-shadow: 0 6px 20px rgba(232, 167, 189, 0.25);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
       display: grid;
       place-items: center;
       flex-shrink: 0;
@@ -581,6 +588,7 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
+      transition: color 1s ease;
     }
 
     details.extra-sources {
@@ -609,6 +617,7 @@
       content: "+";
       font-size: 16px;
       color: var(--pink-soft);
+      transition: color 1s ease;
     }
 
     details.extra-sources[open] summary::after {
@@ -751,6 +760,106 @@
     const SERVER_URL = 'https://syncbeat-server-fyxy.onrender.com';
     const DEFAULT_COVER = 'logo.JPG';
     const DEFAULT_TRACK = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
+
+    // Cambio sfumatura ogni 7 secondi
+    const COLOR_THEMES = [
+      {
+        soft: '#f4c2d2',
+        glowA: 'rgba(244, 194, 210, 0.16)',
+        glowB: 'rgba(235, 168, 190, 0.11)',
+        surfA: 'rgba(244, 194, 210, 0.08)',
+        surfB: 'rgba(244, 194, 210, 0.12)',
+        surfHover: 'rgba(244, 194, 210, 0.19)',
+        borderSoft: 'rgba(244, 194, 210, 0.18)',
+        borderStrong: 'rgba(244, 194, 210, 0.36)',
+        accentFrom: '#f8d2de',
+        accentTo: '#e8a7bd',
+        activeTint: 'rgba(244, 194, 210, 0.24)'
+      },
+      {
+        soft: '#d8c4f8',
+        glowA: 'rgba(216, 196, 248, 0.16)',
+        glowB: 'rgba(176, 152, 236, 0.11)',
+        surfA: 'rgba(216, 196, 248, 0.08)',
+        surfB: 'rgba(216, 196, 248, 0.12)',
+        surfHover: 'rgba(216, 196, 248, 0.19)',
+        borderSoft: 'rgba(216, 196, 248, 0.18)',
+        borderStrong: 'rgba(216, 196, 248, 0.36)',
+        accentFrom: '#e6d8fc',
+        accentTo: '#c2a6f2',
+        activeTint: 'rgba(216, 196, 248, 0.24)'
+      },
+      {
+        soft: '#f7cbb4',
+        glowA: 'rgba(247, 203, 180, 0.16)',
+        glowB: 'rgba(235, 174, 146, 0.11)',
+        surfA: 'rgba(247, 203, 180, 0.08)',
+        surfB: 'rgba(247, 203, 180, 0.12)',
+        surfHover: 'rgba(247, 203, 180, 0.19)',
+        borderSoft: 'rgba(247, 203, 180, 0.18)',
+        borderStrong: 'rgba(247, 203, 180, 0.36)',
+        accentFrom: '#fad9c8',
+        accentTo: '#e9ad8e',
+        activeTint: 'rgba(247, 203, 180, 0.24)'
+      },
+      {
+        soft: '#bde3f7',
+        glowA: 'rgba(189, 227, 247, 0.16)',
+        glowB: 'rgba(148, 202, 235, 0.11)',
+        surfA: 'rgba(189, 227, 247, 0.08)',
+        surfB: 'rgba(189, 227, 247, 0.12)',
+        surfHover: 'rgba(189, 227, 247, 0.19)',
+        borderSoft: 'rgba(189, 227, 247, 0.18)',
+        borderStrong: 'rgba(189, 227, 247, 0.36)',
+        accentFrom: '#d2ecfa',
+        accentTo: '#9ecfeb',
+        activeTint: 'rgba(189, 227, 247, 0.24)'
+      },
+      {
+        soft: '#bfead8',
+        glowA: 'rgba(191, 234, 216, 0.15)',
+        glowB: 'rgba(150, 214, 188, 0.10)',
+        surfA: 'rgba(191, 234, 216, 0.08)',
+        surfB: 'rgba(191, 234, 216, 0.12)',
+        surfHover: 'rgba(191, 234, 216, 0.18)',
+        borderSoft: 'rgba(191, 234, 216, 0.18)',
+        borderStrong: 'rgba(191, 234, 216, 0.36)',
+        accentFrom: '#d4f3e5',
+        accentTo: '#9fd8be',
+        activeTint: 'rgba(191, 234, 216, 0.23)'
+      }
+    ];
+
+    let colorThemeIndex = 0;
+
+    function applyColorTheme(idx) {
+      const t = COLOR_THEMES[idx % COLOR_THEMES.length];
+      const root = document.documentElement.style;
+      root.setProperty('--pink-soft', t.soft);
+      root.setProperty('--bg-pink-glow',
+        `radial-gradient(circle at top left, ${t.glowA}, transparent 58%), ` +
+        `radial-gradient(circle at bottom right, ${t.glowB}, transparent 55%), #0c090b`
+      );
+      root.setProperty('--surface-1',
+        `linear-gradient(165deg, ${t.surfA} 0%, rgba(20, 17, 19, 0.96) 55%, rgba(16, 13, 15, 0.98) 100%)`
+      );
+      root.setProperty('--surface-2',
+        `linear-gradient(155deg, ${t.surfB} 0%, rgba(31, 26, 29, 0.96) 100%)`
+      );
+      root.setProperty('--surface-hover',
+        `linear-gradient(155deg, ${t.surfHover} 0%, rgba(42, 34, 39, 0.98) 100%)`
+      );
+      root.setProperty('--border-hairline', t.borderSoft);
+      root.setProperty('--border-strong', t.borderStrong);
+      root.setProperty('--accent-gradient', `linear-gradient(135deg, ${t.accentFrom} 0%, ${t.accentTo} 100%)`);
+      root.setProperty('--active-pink', t.activeTint);
+    }
+
+    applyColorTheme(0);
+    setInterval(() => {
+      colorThemeIndex = (colorThemeIndex + 1) % COLOR_THEMES.length;
+      applyColorTheme(colorThemeIndex);
+    }, 7000);
 
     const MIX_TRACKS = [
       {
