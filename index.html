@@ -33,6 +33,7 @@
       --accent-gradient: linear-gradient(135deg, #f8d2de 0%, #e8a7bd 100%);
       --accent-ink: #1a0f14;
       --active-pink: rgba(244, 194, 210, 0.24);
+      --beat-scale: 1;
     }
 
     * {
@@ -47,7 +48,7 @@
       margin: 0;
       padding: 18px 16px 44px;
       min-height: 100vh;
-      transition: background 1.2s ease, color 0.8s ease;
+      transition: background 0.55s ease, color 0.55s ease;
     }
 
     .app-shell {
@@ -66,7 +67,7 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 10px;
       flex-shrink: 0;
     }
 
@@ -96,6 +97,42 @@
       font-weight: 700;
       letter-spacing: -0.025em;
       color: var(--text-primary);
+    }
+
+    button.rhythm-symbol-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      margin-top: 0;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      border: 1px solid var(--border-hairline);
+      box-shadow: none;
+      color: var(--text-secondary);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease, transform 0.1s ease;
+    }
+
+    button.rhythm-symbol-btn:hover,
+    button.rhythm-symbol-btn:active {
+      background: var(--pill-bg-active);
+      border-color: var(--border-strong);
+      color: var(--pink-soft);
+    }
+
+    button.rhythm-symbol-btn.is-active {
+      background: var(--pill-bg-active);
+      border-color: var(--pink-soft);
+      color: var(--pink-soft);
+    }
+
+    .rhythm-symbol-icon {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+      display: block;
     }
 
     .header-room-bar {
@@ -130,7 +167,7 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      transition: color 1s ease, border-color 1s ease, background 1s ease;
+      transition: color 0.55s ease, border-color 0.55s ease, background 0.55s ease;
     }
 
     .header-users-line {
@@ -138,7 +175,7 @@
       font-size: 11px;
       margin-top: 3px;
       line-height: 1.25;
-      max-width: 185px;
+      max-width: 155px;
       text-align: right;
       white-space: nowrap;
       overflow: hidden;
@@ -152,7 +189,7 @@
       padding: 18px;
       margin-bottom: 14px;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36);
-      transition: background 1.2s ease, border-color 1s ease;
+      transition: background 0.55s ease, border-color 0.55s ease;
     }
 
     .card-title {
@@ -188,7 +225,7 @@
       font-size: 15px;
       margin-top: 6px;
       outline: none;
-      transition: border-color 0.2s ease, background 1s ease;
+      transition: border-color 0.2s ease, background 0.55s ease;
     }
 
     input:focus {
@@ -232,7 +269,7 @@
       color: var(--accent-ink);
       background: var(--accent-gradient);
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
-      transition: transform 0.1s ease, background 1s ease, border-color 1s ease, color 1s ease, opacity 0.15s ease;
+      transition: transform 0.12s ease, background 0.55s ease, border-color 0.55s ease, color 0.55s ease, opacity 0.15s ease;
     }
 
     button:active {
@@ -382,7 +419,6 @@
       justify-content: space-between;
     }
 
-    /* Schermata principale del brano ispirata alla foto */
     .now-playing-stage {
       background: var(--surface-1);
       border: 1px solid var(--border-hairline);
@@ -390,7 +426,7 @@
       padding: 18px 18px 16px;
       margin-bottom: 14px;
       box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
-      transition: background 1.2s ease, border-color 1s ease;
+      transition: background 0.55s ease, border-color 0.55s ease, box-shadow 0.25s ease;
     }
 
     .player-cover-stage {
@@ -404,7 +440,8 @@
       overflow: hidden;
       display: grid;
       place-items: center;
-      transition: border-color 1s ease;
+      transform: scale(var(--beat-scale));
+      transition: border-color 0.55s ease, transform 0.14s ease-out;
     }
 
     .player-cover-stage.is-default-logo-box {
@@ -466,7 +503,6 @@
       line-height: 1.3;
     }
 
-    /* Riga di pillole sotto artista come nell'immagine */
     .action-pills-row {
       display: flex;
       align-items: center;
@@ -528,7 +564,7 @@
       outline: none;
       margin: 0 0 8px;
       cursor: pointer;
-      transition: background 1s ease;
+      transition: background 0.55s ease;
     }
 
     input[type="range"]#seekBar::-webkit-slider-thumb {
@@ -660,7 +696,7 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      transition: color 1s ease;
+      transition: color 0.55s ease;
     }
 
     details.extra-sources {
@@ -689,7 +725,7 @@
       content: "+";
       font-size: 16px;
       color: var(--pink-soft);
-      transition: color 1s ease;
+      transition: color 0.55s ease;
     }
 
     details.extra-sources[open] summary::after {
@@ -720,6 +756,11 @@
           <img src="logo.JPG" alt="La Mela Sync" class="brand-logo" />
         </div>
         <h1>Sync</h1>
+        <button id="rhythmToggleBtn" type="button" class="rhythm-symbol-btn" title="Sfumature a ritmo" aria-label="Sfumature a ritmo" aria-pressed="false">
+          <svg class="rhythm-symbol-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 10h2v4H4v-4zm4-4h2v12H8V6zm4 2h2v8h-2V8zm4-3h2v14h-2V5zm4 5h2v4h-2v-4z"/>
+          </svg>
+        </button>
       </div>
 
       <div id="headerRoomBar" class="header-room-bar" style="display: none;">
@@ -853,7 +894,7 @@
     const DEFAULT_COVER = 'logo.JPG';
     const DEFAULT_TRACK = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
 
-    // Cambio sfumatura ogni 7 secondi
+    // Il primo tema è sempre il rosa cipria predefinito
     const COLOR_THEMES = [
       {
         soft: '#f4c2d2',
@@ -932,39 +973,6 @@
       }
     ];
 
-    let colorThemeIndex = 0;
-
-    function applyColorTheme(idx) {
-      const t = COLOR_THEMES[idx % COLOR_THEMES.length];
-      const root = document.documentElement.style;
-      root.setProperty('--pink-soft', t.soft);
-      root.setProperty('--bg-pink-glow',
-        `radial-gradient(circle at top left, ${t.glowA}, transparent 58%), ` +
-        `radial-gradient(circle at bottom right, ${t.glowB}, transparent 55%), #0c090b`
-      );
-      root.setProperty('--surface-1',
-        `linear-gradient(165deg, ${t.surfA} 0%, rgba(20, 17, 19, 0.96) 55%, rgba(16, 13, 15, 0.98) 100%)`
-      );
-      root.setProperty('--surface-2',
-        `linear-gradient(155deg, ${t.surfB} 0%, rgba(31, 26, 29, 0.96) 100%)`
-      );
-      root.setProperty('--surface-hover',
-        `linear-gradient(155deg, ${t.surfHover} 0%, rgba(42, 34, 39, 0.98) 100%)`
-      );
-      root.setProperty('--pill-bg', t.pillBg);
-      root.setProperty('--pill-bg-active', t.pillActive);
-      root.setProperty('--border-hairline', t.borderSoft);
-      root.setProperty('--border-strong', t.borderStrong);
-      root.setProperty('--accent-gradient', `linear-gradient(135deg, ${t.accentFrom} 0%, ${t.accentTo} 100%)`);
-      root.setProperty('--active-pink', t.activeTint);
-    }
-
-    applyColorTheme(0);
-    setInterval(() => {
-      colorThemeIndex = (colorThemeIndex + 1) % COLOR_THEMES.length;
-      applyColorTheme(colorThemeIndex);
-    }, 7000);
-
     const MIX_TRACKS = [
       {
         title: 'A Place For My Head',
@@ -998,12 +1006,14 @@
     const REMOTE_VOICE_THRESHOLD = 0.05;
     const VOICE_HOLD_MS = 140;
     const RELEASE_DELAY_MS = 350;
+    const MIN_BEAT_THEME_GAP_MS = 320;
 
     let socket = null;
     let lkRoom = null;
     let micEnabled = false;
     let shuffleEnabled = false;
     let repeatTrackEnabled = false;
+    let rhythmColorEnabled = false;
     let currentTrackIndex = 0;
     let clockOffset = 0;
     let currentRoomId = '';
@@ -1023,10 +1033,178 @@
     let localMicStream = null;
     let micMonitorRetryTimer = null;
 
+    let colorThemeIndex = 0;
+    let lastThemeShiftTime = 0;
+    let rhythmAudioCtx = null;
+    let rhythmAnalyser = null;
+    let rhythmFreqArray = null;
+    let rhythmRafId = null;
+    let rhythmMediaSourceBound = false;
+    let beatEnergyAvg = 0.35;
+    let fallbackBeatTimer = null;
+
     const audioEl = new Audio();
+    audioEl.crossOrigin = 'anonymous';
     audioEl.playsInline = true;
     audioEl.preload = 'auto';
     audioEl.volume = BASE_VOL;
+
+    function applyColorTheme(idx) {
+      const t = COLOR_THEMES[idx % COLOR_THEMES.length];
+      const root = document.documentElement.style;
+      root.setProperty('--pink-soft', t.soft);
+      root.setProperty('--bg-pink-glow',
+        `radial-gradient(circle at top left, ${t.glowA}, transparent 58%), ` +
+        `radial-gradient(circle at bottom right, ${t.glowB}, transparent 55%), #0c090b`
+      );
+      root.setProperty('--surface-1',
+        `linear-gradient(165deg, ${t.surfA} 0%, rgba(20, 17, 19, 0.96) 55%, rgba(16, 13, 15, 0.98) 100%)`
+      );
+      root.setProperty('--surface-2',
+        `linear-gradient(155deg, ${t.surfB} 0%, rgba(31, 26, 29, 0.96) 100%)`
+      );
+      root.setProperty('--surface-hover',
+        `linear-gradient(155deg, ${t.surfHover} 0%, rgba(42, 34, 39, 0.98) 100%)`
+      );
+      root.setProperty('--pill-bg', t.pillBg);
+      root.setProperty('--pill-bg-active', t.pillActive);
+      root.setProperty('--border-hairline', t.borderSoft);
+      root.setProperty('--border-strong', t.borderStrong);
+      root.setProperty('--accent-gradient', `linear-gradient(135deg, ${t.accentFrom} 0%, ${t.accentTo} 100%)`);
+      root.setProperty('--active-pink', t.activeTint);
+    }
+
+    function advanceColorTheme(now = performance.now()) {
+      colorThemeIndex = (colorThemeIndex + 1) % COLOR_THEMES.length;
+      applyColorTheme(colorThemeIndex);
+      lastThemeShiftTime = now;
+    }
+
+    function setBeatPulse(intensity = 0) {
+      const clamped = Math.max(0, Math.min(1, intensity));
+      const scale = (1 + clamped * 0.022).toFixed(4);
+      document.documentElement.style.setProperty('--beat-scale', scale);
+    }
+
+    function stopRhythmEngine() {
+      if (rhythmRafId) {
+        cancelAnimationFrame(rhythmRafId);
+        rhythmRafId = null;
+      }
+      if (fallbackBeatTimer) {
+        clearInterval(fallbackBeatTimer);
+        fallbackBeatTimer = null;
+      }
+      setBeatPulse(0);
+    }
+
+    function resetToDefaultPink() {
+      stopRhythmEngine();
+      colorThemeIndex = 0;
+      applyColorTheme(0);
+    }
+
+    function getActiveTrackBpm() {
+      const current = MIX_TRACKS[currentTrackIndex];
+      return current && typeof current.bpm === 'number' && current.bpm > 0 ? current.bpm : 120;
+    }
+
+    function startFallbackBeatCycle() {
+      if (fallbackBeatTimer) {
+        clearInterval(fallbackBeatTimer);
+        fallbackBeatTimer = null;
+      }
+      const bpm = getActiveTrackBpm();
+      const beatsPerShift = bpm >= 105 ? 2 : 1;
+      const stepMs = Math.max(380, Math.round((60000 / bpm) * beatsPerShift));
+
+      fallbackBeatTimer = setInterval(() => {
+        if (!rhythmColorEnabled || audioEl.paused) return;
+        const now = performance.now();
+        setBeatPulse(0.75);
+        setTimeout(() => setBeatPulse(0), 140);
+        if (now - lastThemeShiftTime >= MIN_BEAT_THEME_GAP_MS) {
+          advanceColorTheme(now);
+        }
+      }, stepMs);
+    }
+
+    async function syncRhythmState() {
+      stopRhythmEngine();
+      if (!rhythmColorEnabled || audioEl.paused) {
+        return;
+      }
+
+      startFallbackBeatCycle();
+
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!rhythmAudioCtx) {
+          rhythmAudioCtx = new Ctx();
+        }
+        if (rhythmAudioCtx.state === 'suspended') {
+          await rhythmAudioCtx.resume().catch(() => {});
+        }
+
+        if (!rhythmMediaSourceBound) {
+          const sourceNode = rhythmAudioCtx.createMediaElementSource(audioEl);
+          rhythmAnalyser = rhythmAudioCtx.createAnalyser();
+          rhythmAnalyser.fftSize = 256;
+          rhythmAnalyser.smoothingTimeConstant = 0.72;
+          sourceNode.connect(rhythmAnalyser);
+          rhythmAnalyser.connect(rhythmAudioCtx.destination);
+          rhythmFreqArray = new Uint8Array(rhythmAnalyser.frequencyBinCount);
+          rhythmMediaSourceBound = true;
+        }
+
+        const analyzeFrame = () => {
+          if (!rhythmColorEnabled || audioEl.paused || !rhythmAnalyser || !rhythmFreqArray) {
+            setBeatPulse(0);
+            rhythmRafId = null;
+            return;
+          }
+
+          rhythmAnalyser.getByteFrequencyData(rhythmFreqArray);
+          let sum = 0;
+          const bins = Math.min(18, rhythmFreqArray.length);
+          for (let i = 1; i <= bins; i++) {
+            sum += rhythmFreqArray[i];
+          }
+          const energy = (sum / bins) / 255;
+
+          if (energy > 0.04) {
+            if (fallbackBeatTimer) {
+              clearInterval(fallbackBeatTimer);
+              fallbackBeatTimer = null;
+            }
+            beatEnergyAvg = beatEnergyAvg * 0.88 + energy * 0.12;
+            const relativeKick = Math.max(0, (energy - beatEnergyAvg * 0.95) / 0.35);
+            setBeatPulse(Math.min(1, relativeKick));
+
+            const now = performance.now();
+            if (energy > beatEnergyAvg * 1.18 && energy > 0.22 && (now - lastThemeShiftTime >= MIN_BEAT_THEME_GAP_MS)) {
+              advanceColorTheme(now);
+            }
+          }
+
+          rhythmRafId = requestAnimationFrame(analyzeFrame);
+        };
+
+        rhythmRafId = requestAnimationFrame(analyzeFrame);
+      } catch (_) {
+        startFallbackBeatCycle();
+      }
+    }
+
+    function updateRhythmToggleUI() {
+      const btn = document.getElementById('rhythmToggleBtn');
+      if (!btn) return;
+      btn.classList.toggle('is-active', rhythmColorEnabled);
+      btn.setAttribute('aria-pressed', String(rhythmColorEnabled));
+    }
+
+    // Colore predefinito: rosa cipria
+    applyColorTheme(0);
 
     function updatePlayPauseIcon() {
       const btn = document.getElementById('playPauseBtn');
@@ -1190,6 +1368,9 @@
         console.warn('Riproduzione audio bloccata o in attesa di interazione:', err);
       }
       updatePlayPauseIcon();
+      if (!audioEl.paused && rhythmColorEnabled) {
+        syncRhythmState();
+      }
     }
 
     async function stopAndUnpublishLocalMic() {
@@ -1237,6 +1418,7 @@
         audioEl.volume = BASE_VOL;
       } catch (_) {}
 
+      stopRhythmEngine();
       await stopAndUnpublishLocalMic();
 
       if (lkRoom) {
@@ -1254,6 +1436,9 @@
       currentTrackIndex = 0;
       shuffleEnabled = false;
       repeatTrackEnabled = false;
+      rhythmColorEnabled = false;
+      updateRhythmToggleUI();
+      resetToDefaultPink();
       updateModeButtonsUI();
       highlightActiveMixTrack();
       setNowPlayingMeta('Chill Lo-Fi Vibes', 'Artista', DEFAULT_COVER);
@@ -1483,6 +1668,7 @@
       if (typeof trackIndex === 'number') {
         currentTrackIndex = trackIndex;
       }
+      beatEnergyAvg = 0.35;
       setNowPlayingMeta(title, artist, coverUrl);
       highlightActiveMixTrack();
       preloadAudioSource(url);
@@ -1550,8 +1736,27 @@
     preloadAudioSource(DEFAULT_TRACK);
     updatePlayPauseIcon();
 
-    audioEl.addEventListener('play', updatePlayPauseIcon);
-    audioEl.addEventListener('pause', updatePlayPauseIcon);
+    document.getElementById('rhythmToggleBtn').addEventListener('click', async () => {
+      rhythmColorEnabled = !rhythmColorEnabled;
+      updateRhythmToggleUI();
+      if (rhythmColorEnabled) {
+        await syncRhythmState();
+      } else {
+        resetToDefaultPink();
+      }
+    });
+
+    audioEl.addEventListener('play', () => {
+      updatePlayPauseIcon();
+      if (rhythmColorEnabled) {
+        syncRhythmState();
+      }
+    });
+
+    audioEl.addEventListener('pause', () => {
+      updatePlayPauseIcon();
+      stopRhythmEngine();
+    });
 
     audioEl.addEventListener('ended', async () => {
       if (!MIX_TRACKS.length) return;
