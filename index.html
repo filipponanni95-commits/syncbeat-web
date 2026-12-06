@@ -808,7 +808,7 @@
             <svg class="pill-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 1a9 9 0 0 0-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2a7 7 0 0 1 14 0v2h-4v8h3c1.66 0 3-1.34 3-3v-7a9 9 0 0 0-9-9z"/>
             </svg>
-            <span>Solo per me</span>
+            <span id="localSoloLabel">Solo per me</span>
           </button>
 
           <button id="jumpMicBtn" type="button" class="action-pill">
@@ -894,7 +894,6 @@
     const DEFAULT_COVER = 'logo.JPG';
     const DEFAULT_TRACK = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
 
-    // Il primo tema è sempre il rosa cipria predefinito
     const COLOR_THEMES = [
       {
         soft: '#f4c2d2',
@@ -1018,7 +1017,7 @@
     const REMOTE_VOICE_THRESHOLD = 0.05;
     const VOICE_HOLD_MS = 140;
     const RELEASE_DELAY_MS = 350;
-    const MIN_BEAT_THEME_GAP_MS = 320;
+    const MIN_BEAT_THEME_GAP_MS = 340;
 
     let socket = null;
     let lkRoom = null;
@@ -1026,11 +1025,13 @@
     let shuffleEnabled = false;
     let repeatTrackEnabled = false;
     let rhythmColorEnabled = false;
+    let localSoloMode = false;
     let currentTrackIndex = 0;
     let clockOffset = 0;
     let currentRoomId = '';
     let currentUsername = '';
     let isSeeking = false;
+    let pendingSyncTimer = null;
 
     let localVoiceDetected = false;
     let remoteSpeakerActive = false;
@@ -1052,11 +1053,12 @@
     let rhythmFreqArray = null;
     let rhythmRafId = null;
     let rhythmMediaSourceBound = false;
-    let beatEnergyAvg = 0.35;
+    let beatEnergyAvg = 0.28;
     let fallbackBeatTimer = null;
 
+    const remoteAudioElements = new Map();
+
     const audioEl = new Audio();
-    audioEl.crossOrigin = 'anonymous';
     audioEl.playsInline = true;
     audioEl.preload = 'auto';
     audioEl.volume = BASE_VOL;
@@ -1094,7 +1096,7 @@
 
     function setBeatPulse(intensity = 0) {
       const clamped = Math.max(0, Math.min(1, intensity));
-      const scale = (1 + clamped * 0.022).toFixed(4);
+      const scale = (1 + clamped * 0.02).toFixed(4);
       document.documentElement.style.setProperty('--beat-scale', scale);
     }
 
@@ -1113,6 +1115,7 @@
     function resetToDefaultPink() {
       stopRhythmEngine();
       colorThemeIndex = 0;
+      lastThemeShiftTime = 0;
       applyColorTheme(0);
     }
 
@@ -1133,7 +1136,7 @@
       fallbackBeatTimer = setInterval(() => {
         if (!rhythmColorEnabled || audioEl.paused) return;
         const now = performance.now();
-        setBeatPulse(0.75);
+        setBeatPulse(0.7);
         setTimeout(() => setBeatPulse(0), 140);
         if (now - lastThemeShiftTime >= MIN_BEAT_THEME_GAP_MS) {
           advanceColorTheme(now);
@@ -1169,6 +1172,8 @@
           rhythmMediaSourceBound = true;
         }
 
+        let lastActiveSampleAt = performance.now();
+
         const analyzeFrame = () => {
           if (!rhythmColorEnabled || audioEl.paused || !rhythmAnalyser || !rhythmFreqArray) {
             setBeatPulse(0);
@@ -1183,20 +1188,23 @@
             sum += rhythmFreqArray[i];
           }
           const energy = (sum / bins) / 255;
+          const now = performance.now();
 
-          if (energy > 0.04) {
+          if (energy > 0.03) {
+            lastActiveSampleAt = now;
             if (fallbackBeatTimer) {
               clearInterval(fallbackBeatTimer);
               fallbackBeatTimer = null;
             }
             beatEnergyAvg = beatEnergyAvg * 0.88 + energy * 0.12;
-            const relativeKick = Math.max(0, (energy - beatEnergyAvg * 0.95) / 0.35);
+            const relativeKick = Math.max(0, (energy - beatEnergyAvg * 0.92) / 0.35);
             setBeatPulse(Math.min(1, relativeKick));
 
-            const now = performance.now();
-            if (energy > beatEnergyAvg * 1.18 && energy > 0.22 && (now - lastThemeShiftTime >= MIN_BEAT_THEME_GAP_MS)) {
+            if (energy > beatEnergyAvg * 1.15 && energy > 0.18 && (now - lastThemeShiftTime >= MIN_BEAT_THEME_GAP_MS)) {
               advanceColorTheme(now);
             }
+          } else if (now - lastActiveSampleAt > 900 && !fallbackBeatTimer) {
+            startFallbackBeatCycle();
           }
 
           rhythmRafId = requestAnimationFrame(analyzeFrame);
@@ -1215,7 +1223,6 @@
       btn.setAttribute('aria-pressed', String(rhythmColorEnabled));
     }
 
-    // Colore predefinito: rosa cipria
     applyColorTheme(0);
 
     function updatePlayPauseIcon() {
@@ -1228,6 +1235,15 @@
         : '<path d="M8 5.5v13l11-6.5-11-6.5z"/>';
       btn.title = isPlaying ? 'Pausa per tutti' : 'Play sincronizzato';
       btn.setAttribute('aria-label', isPlaying ? 'Pausa per tutti' : 'Play sincronizzato');
+
+      const soloBtn = document.getElementById('localPlayPauseBtn');
+      const soloLabel = document.getElementById('localSoloLabel');
+      if (soloBtn) {
+        soloBtn.classList.toggle('is-active', isPlaying && localSoloMode);
+      }
+      if (soloLabel) {
+        soloLabel.textContent = (!audioEl.paused && localSoloMode) ? 'Pausa solo mio' : 'Solo per me';
+      }
     }
 
     function updateModeButtonsUI() {
@@ -1284,6 +1300,25 @@
         const timer = setTimeout(finish, timeoutMs);
         targetEl.addEventListener('canplay', finish, { once: true });
         targetEl.addEventListener('loadeddata', finish, { once: true });
+      });
+    }
+
+    function waitForMetadata(targetEl, timeoutMs = 1200) {
+      return new Promise((resolve) => {
+        if (!targetEl || targetEl.readyState >= 1) {
+          resolve();
+          return;
+        }
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          targetEl.removeEventListener('loadedmetadata', finish);
+          resolve();
+        };
+        const timer = setTimeout(finish, timeoutMs);
+        targetEl.addEventListener('loadedmetadata', finish, { once: true });
       });
     }
 
@@ -1366,13 +1401,21 @@
       }
     }
 
-    async function safePlayAudio(url) {
+    async function safePlayAudio(url, positionSec = null) {
       const targetUrl = url || audioEl.src || DEFAULT_TRACK;
       if (audioEl.src !== targetUrl) {
         preloadAudioSource(targetUrl);
       }
       syncMetaFromUrl(targetUrl);
       audioEl.volume = isDuckingActive ? DUCK_VOL : BASE_VOL;
+
+      if (typeof positionSec === 'number' && !Number.isNaN(positionSec)) {
+        await waitForMetadata(audioEl);
+        try {
+          audioEl.currentTime = Math.max(0, positionSec);
+        } catch (_) {}
+      }
+
       await waitForAudioReady(audioEl);
       try {
         await audioEl.play();
@@ -1385,10 +1428,20 @@
       }
     }
 
+    function cleanupRemoteAudioElements() {
+      for (const [sid, entry] of remoteAudioElements.entries()) {
+        try {
+          if (entry.track) entry.track.detach();
+          if (entry.el && entry.el.parentNode) entry.el.parentNode.removeChild(entry.el);
+        } catch (_) {}
+        remoteAudioElements.delete(sid);
+      }
+    }
+
     async function stopAndUnpublishLocalMic() {
       stopLocalMicMonitor();
 
-      if (lkRoom && lkRoom.localParticipant) {
+      if (lkRoom && lkRoom.localParticipant && window.LivekitClient) {
         const pubs = Array.from(lkRoom.localParticipant.audioTrackPublications.values());
         for (const pub of pubs) {
           const isMic = !pub.source || pub.source === LivekitClient.Track.Source.Microphone;
@@ -1417,12 +1470,17 @@
     }
 
     async function leaveRoomAndReset() {
+      if (pendingSyncTimer) {
+        clearTimeout(pendingSyncTimer);
+        pendingSyncTimer = null;
+      }
       if (releaseTimer) {
         clearTimeout(releaseTimer);
         releaseTimer = null;
       }
       localVoiceDetected = false;
       remoteSpeakerActive = false;
+      localSoloMode = false;
       isDuckingActive = false;
 
       try {
@@ -1430,7 +1488,8 @@
         audioEl.volume = BASE_VOL;
       } catch (_) {}
 
-      stopRhythmEngine();
+      resetToDefaultPink();
+      cleanupRemoteAudioElements();
       await stopAndUnpublishLocalMic();
 
       if (lkRoom) {
@@ -1450,7 +1509,6 @@
       repeatTrackEnabled = false;
       rhythmColorEnabled = false;
       updateRhythmToggleUI();
-      resetToDefaultPink();
       updateModeButtonsUI();
       highlightActiveMixTrack();
       setNowPlayingMeta('Chill Lo-Fi Vibes', 'Artista', DEFAULT_COVER);
@@ -1459,7 +1517,6 @@
       document.getElementById('usersList').title = '';
       document.getElementById('headerRoomBar').style.display = 'none';
       updatePlayPauseIcon();
-      document.getElementById('localPlayPauseBtn').classList.remove('is-active');
       document.getElementById('duckStatus').textContent = 'Volume normale';
       document.getElementById('duckPillBtn').classList.remove('is-active');
       document.getElementById('roomView').style.display = 'none';
@@ -1467,6 +1524,10 @@
     }
 
     async function connectLiveKitRoom() {
+      if (!window.LivekitClient) {
+        throw new Error('Libreria vocale non caricata');
+      }
+
       const tokenRes = await fetch(`${SERVER_URL}/get-livekit-token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1489,13 +1550,31 @@
         dynacast: true
       });
 
-      lkRoom.on(LivekitClient.RoomEvent.TrackSubscribed, (track) => {
+      lkRoom.on(LivekitClient.RoomEvent.TrackSubscribed, (track, publication, participant) => {
         if (track.kind === LivekitClient.Track.Kind.Audio) {
+          const key = (publication && publication.trackSid) || (participant && participant.sid) || track.sid || String(Date.now());
           const el = track.attach();
           el.autoplay = true;
           el.playsInline = true;
           document.body.appendChild(el);
           el.play().catch(() => {});
+          remoteAudioElements.set(key, { track, el });
+        }
+      });
+
+      lkRoom.on(LivekitClient.RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
+        if (track.kind === LivekitClient.Track.Kind.Audio) {
+          const key = (publication && publication.trackSid) || (participant && participant.sid) || track.sid;
+          const entry = key ? remoteAudioElements.get(key) : null;
+          if (entry) {
+            try {
+              track.detach(entry.el);
+              if (entry.el && entry.el.parentNode) entry.el.parentNode.removeChild(entry.el);
+            } catch (_) {}
+            remoteAudioElements.delete(key);
+          } else {
+            try { track.detach(); } catch (_) {}
+          }
         }
       });
 
@@ -1516,6 +1595,7 @@
       lkRoom.on(LivekitClient.RoomEvent.Disconnected, () => {
         micEnabled = false;
         stopLocalMicMonitor();
+        cleanupRemoteAudioElements();
         updateMicButtonUI();
         setMicStatusMessage('Connessione vocale disconnessa', true);
       });
@@ -1528,7 +1608,7 @@
         return true;
       }
       await connectLiveKitRoom();
-      return lkRoom && lkRoom.state === LivekitClient.ConnectionState.Connected;
+      return Boolean(lkRoom && lkRoom.state === LivekitClient.ConnectionState.Connected);
     }
 
     function formatSec(sec) {
@@ -1567,7 +1647,7 @@
     }
 
     function findLocalMicMediaStreamTrack() {
-      if (!lkRoom || !lkRoom.localParticipant) return null;
+      if (!lkRoom || !lkRoom.localParticipant || !window.LivekitClient) return null;
       const pubs = Array.from(lkRoom.localParticipant.audioTrackPublications.values());
       for (const pub of pubs) {
         if (!pub || !pub.track || !pub.track.mediaStreamTrack) continue;
@@ -1675,25 +1755,31 @@
       evaluateDuckingState();
     }
 
+    function emitRoomPlayback(action, trackUrl, trackPosition = 0) {
+      if (!socket || !socket.connected || !currentRoomId) return false;
+      socket.emit('playback_command', {
+        roomId: currentRoomId,
+        action,
+        trackUrl,
+        trackPosition
+      });
+      return true;
+    }
+
     async function triggerTrackPlay(title, artist, url, coverUrl = DEFAULT_COVER, trackIndex = null) {
       if (!url) return;
       if (typeof trackIndex === 'number') {
         currentTrackIndex = trackIndex;
       }
-      beatEnergyAvg = 0.35;
+      localSoloMode = false;
+      beatEnergyAvg = 0.28;
       setNowPlayingMeta(title, artist, coverUrl);
       highlightActiveMixTrack();
       preloadAudioSource(url);
-      if (!socket || !socket.connected) {
-        await safePlayAudio(url);
-        return;
+
+      if (!emitRoomPlayback('PLAY', url, 0)) {
+        await safePlayAudio(url, 0);
       }
-      socket.emit('playback_command', {
-        roomId: currentRoomId,
-        action: 'PLAY',
-        trackUrl: url,
-        trackPosition: 0
-      });
     }
 
     async function stepMixTrack(direction = 1) {
@@ -1750,6 +1836,7 @@
 
     document.getElementById('rhythmToggleBtn').addEventListener('click', async () => {
       rhythmColorEnabled = !rhythmColorEnabled;
+      lastThemeShiftTime = 0;
       updateRhythmToggleUI();
       if (rhythmColorEnabled) {
         await syncRhythmState();
@@ -1766,6 +1853,7 @@
     });
 
     audioEl.addEventListener('pause', () => {
+      localSoloMode = false;
       updatePlayPauseIcon();
       stopRhythmEngine();
     });
@@ -1821,45 +1909,36 @@
     seekBar.addEventListener('input', () => { isSeeking = true; });
     seekBar.addEventListener('change', () => {
       isSeeking = false;
-      if (!audioEl.duration || !socket) return;
+      if (!audioEl.duration) return;
       const targetSec = (seekBar.value / 100) * audioEl.duration;
       const action = audioEl.paused ? 'PAUSE' : 'PLAY';
-      socket.emit('playback_command', {
-        roomId: currentRoomId,
-        action,
-        trackUrl: audioEl.src || DEFAULT_TRACK,
-        trackPosition: targetSec
-      });
+      if (!emitRoomPlayback(action, audioEl.src || DEFAULT_TRACK, targetSec)) {
+        audioEl.currentTime = targetSec;
+      }
     });
 
     document.getElementById('localPlayPauseBtn').addEventListener('click', async () => {
-      const btn = document.getElementById('localPlayPauseBtn');
       if (audioEl.paused) {
+        localSoloMode = true;
         await safePlayAudio(audioEl.src || DEFAULT_TRACK);
-        btn.classList.add('is-active');
       } else {
+        localSoloMode = false;
         audioEl.pause();
-        btn.classList.remove('is-active');
       }
+      updatePlayPauseIcon();
     });
 
     document.getElementById('playPauseBtn').addEventListener('click', async () => {
       const action = audioEl.paused ? 'PLAY' : 'PAUSE';
-      if (!socket || !socket.connected) {
+      localSoloMode = false;
+      if (!emitRoomPlayback(action, audioEl.src || DEFAULT_TRACK, audioEl.currentTime || 0)) {
         if (action === 'PLAY') {
           await safePlayAudio(audioEl.src || DEFAULT_TRACK);
         } else {
           audioEl.pause();
         }
         updatePlayPauseIcon();
-        return;
       }
-      socket.emit('playback_command', {
-        roomId: currentRoomId,
-        action,
-        trackUrl: audioEl.src || DEFAULT_TRACK,
-        trackPosition: audioEl.currentTime || 0
-      });
     });
 
     document.getElementById('playUrlBtn').addEventListener('click', async () => {
@@ -1883,15 +1962,8 @@
         if (data.trackUrl) {
           preloadAudioSource(data.trackUrl);
           setNowPlayingMeta(data.title || file.name, 'File caricato', data.coverUrl || DEFAULT_COVER);
-          if (socket && socket.connected) {
-            socket.emit('playback_command', {
-              roomId: currentRoomId,
-              action: 'PLAY',
-              trackUrl: data.trackUrl,
-              trackPosition: 0
-            });
-          } else {
-            await safePlayAudio(data.trackUrl);
+          if (!emitRoomPlayback('PLAY', data.trackUrl, 0)) {
+            await safePlayAudio(data.trackUrl, 0);
           }
         }
       } catch (err) {
@@ -1940,43 +2012,72 @@
       document.getElementById('headerRoomBar').style.display = 'flex';
       document.getElementById('roomLabel').textContent = `Stanza ${currentRoomId}`;
 
+      if (socket) {
+        try { socket.disconnect(); } catch (_) {}
+      }
+
       socket = io(SERVER_URL);
       socket.on('connect', () => {
         const t0 = Date.now();
-        socket.emit('sync_time', t0, ({ clientSentTime, serverTime }) => {
-          const t1 = Date.now();
-          clockOffset = Math.round((serverTime + (t1 - clientSentTime) / 2) - t1);
+        let joined = false;
+        const finishJoin = () => {
+          if (joined) return;
+          joined = true;
+          socket.emit('join_room', { roomId: currentRoomId, username: currentUsername });
+        };
+        const syncFallback = setTimeout(finishJoin, 600);
+
+        socket.emit('sync_time', t0, (payload) => {
+          clearTimeout(syncFallback);
+          if (payload && typeof payload.serverTime === 'number') {
+            const sent = typeof payload.clientSentTime === 'number' ? payload.clientSentTime : t0;
+            const t1 = Date.now();
+            clockOffset = Math.round((payload.serverTime + (t1 - sent) / 2) - t1);
+          }
+          finishJoin();
         });
-        socket.emit('join_room', { roomId: currentRoomId, username: currentUsername });
       });
 
       socket.on('users_update', (users) => {
-        const names = users.map(u => u.username).join(', ');
+        const list = Array.isArray(users) ? users : [];
+        const names = list.map(u => u.username).join(', ');
         const el = document.getElementById('usersList');
-        el.textContent = names ? `(${users.length}) ${names}` : 'In attesa...';
+        el.textContent = names ? `(${list.length}) ${names}` : 'In attesa...';
         el.title = names ? `In ascolto: ${names}` : '';
       });
 
       socket.on('sync_playback', async ({ action, trackUrl, trackPosition, executeAtServerTime }) => {
+        if (pendingSyncTimer) {
+          clearTimeout(pendingSyncTimer);
+          pendingSyncTimer = null;
+        }
+
         if (trackUrl && audioEl.src !== trackUrl) {
           preloadAudioSource(trackUrl);
         }
         syncMetaFromUrl(trackUrl);
 
-        const delay = Math.max(0, executeAtServerTime - (Date.now() + clockOffset));
-        setTimeout(async () => {
+        const targetServerTime = typeof executeAtServerTime === 'number' ? executeAtServerTime : (Date.now() + clockOffset);
+        const delay = Math.max(0, targetServerTime - (Date.now() + clockOffset));
+
+        pendingSyncTimer = setTimeout(async () => {
+          pendingSyncTimer = null;
+          localSoloMode = false;
           if (trackUrl && audioEl.src !== trackUrl) {
             preloadAudioSource(trackUrl);
           }
-          if (typeof trackPosition === 'number') {
-            audioEl.currentTime = trackPosition;
-          }
           if (action === 'PLAY') {
-            await safePlayAudio(trackUrl || audioEl.src || DEFAULT_TRACK);
+            await safePlayAudio(trackUrl || audioEl.src || DEFAULT_TRACK, trackPosition);
           } else {
+            if (typeof trackPosition === 'number' && !Number.isNaN(trackPosition)) {
+              await waitForMetadata(audioEl);
+              try {
+                audioEl.currentTime = Math.max(0, trackPosition);
+              } catch (_) {}
+            }
             audioEl.pause();
+            updatePlayPauseIcon();
           }
-          updatePlayPauseIcon();
         }, delay);
       });
 
