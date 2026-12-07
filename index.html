@@ -554,24 +554,26 @@
       flex-shrink: 0;
     }
 
-    input[type="range"]#seekBar {
+    input[type="range"]#seekBar,
+    input[type="range"]#micThresholdRange {
       -webkit-appearance: none;
       appearance: none;
       width: 100%;
-      height: 3px;
+      height: 4px;
       border-radius: 999px;
       background: var(--active-pink);
       outline: none;
-      margin: 0 0 8px;
+      margin: 6px 0 8px;
       cursor: pointer;
       transition: background 0.55s ease;
     }
 
-    input[type="range"]#seekBar::-webkit-slider-thumb {
+    input[type="range"]#seekBar::-webkit-slider-thumb,
+    input[type="range"]#micThresholdRange::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 12px;
-      height: 12px;
+      width: 14px;
+      height: 14px;
       border-radius: 50%;
       background: var(--text-primary);
       border: 1px solid var(--border-strong);
@@ -684,12 +686,6 @@
       margin-bottom: 2px;
     }
 
-    .quick-list {
-      margin: 14px 0 4px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border-hairline);
-    }
-
     .section-label {
       color: var(--pink-soft);
       font-size: 12px;
@@ -745,6 +741,33 @@
 
     .mic-level.is-error {
       color: var(--pink-soft);
+    }
+
+    .mic-level.is-transmitting {
+      color: var(--pink-soft);
+      font-weight: 600;
+    }
+
+    .mic-gate-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .mic-gate-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .mic-gate-value {
+      color: var(--pink-soft);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
     }
   </style>
 </head>
@@ -875,7 +898,16 @@
 
       <div id="micSectionCard" class="card">
         <h3 class="card-title">Microfono</h3>
-        <div id="micLevelText" class="mic-level">Livello microfono: 0%</div>
+        <div id="micLevelText" class="mic-level">Microfono spento (-60 dB)</div>
+
+        <div class="mic-gate-box">
+          <div class="mic-gate-header">
+            <span>Soglia attivazione voce</span>
+            <span id="micThresholdVal" class="mic-gate-value">-38 dB</span>
+          </div>
+          <input id="micThresholdRange" type="range" min="-55" max="-15" step="1" value="-38" />
+        </div>
+
         <button id="micBtn" class="secondary">Attiva microfono</button>
       </div>
     </div>
@@ -1013,15 +1045,19 @@
 
     const BASE_VOL = 0.85;
     const DUCK_VOL = 0.20;
-    const VOICE_THRESHOLD = 0.05;
-    const REMOTE_VOICE_THRESHOLD = 0.05;
-    const VOICE_HOLD_MS = 140;
+    const REMOTE_VOICE_THRESHOLD = 0.06;
+    const VOICE_HOLD_MS = 110;
+    const GATE_HANGOVER_MS = 450;
     const RELEASE_DELAY_MS = 350;
     const MIN_BEAT_THEME_GAP_MS = 340;
 
     let socket = null;
     let lkRoom = null;
     let micEnabled = false;
+    let micGateOpen = false;
+    let micThresholdDb = -38;
+    let lastGateOpenTime = 0;
+
     let shuffleEnabled = false;
     let repeatTrackEnabled = false;
     let rhythmColorEnabled = false;
@@ -1062,6 +1098,12 @@
     audioEl.playsInline = true;
     audioEl.preload = 'auto';
     audioEl.volume = BASE_VOL;
+
+    function rmsToDb(rms) {
+      if (!rms || rms <= 0.00001) return -60;
+      const db = 20 * Math.log10(rms);
+      return Math.max(-60, Math.min(0, Math.round(db)));
+    }
 
     function applyColorTheme(idx) {
       const t = COLOR_THEMES[idx % COLOR_THEMES.length];
@@ -1266,11 +1308,12 @@
       });
     }
 
-    function setMicStatusMessage(msg, isError = false) {
+    function setMicStatusMessage(msg, isError = false, isTransmitting = false) {
       const el = document.getElementById('micLevelText');
       if (!el) return;
       el.textContent = msg;
       el.classList.toggle('is-error', isError);
+      el.classList.toggle('is-transmitting', isTransmitting);
     }
 
     function preloadAudioSource(url) {
@@ -1382,12 +1425,35 @@
       const btn = document.getElementById('micBtn');
       const pill = document.getElementById('jumpMicBtn');
       if (btn) {
-        btn.textContent = micEnabled ? 'Microfono attivo' : 'Attiva microfono';
+        btn.textContent = micEnabled ? 'Disattiva microfono' : 'Attiva microfono';
         btn.classList.toggle('mic-on', micEnabled);
         btn.classList.toggle('secondary', !micEnabled);
       }
       if (pill) {
-        pill.classList.toggle('is-active', micEnabled);
+        pill.classList.toggle('is-active', micEnabled && micGateOpen);
+      }
+    }
+
+    function getLocalMicPublication() {
+      if (!lkRoom || !lkRoom.localParticipant || !window.LivekitClient) return null;
+      const pubs = Array.from(lkRoom.localParticipant.audioTrackPublications.values());
+      return pubs.find((p) => !p.source || p.source === LivekitClient.Track.Source.Microphone) || pubs[0] || null;
+    }
+
+    async function setMicTransmissionGate(open) {
+      if (micGateOpen === open) return;
+      micGateOpen = open;
+      updateMicButtonUI();
+
+      const pub = getLocalMicPublication();
+      if (pub && pub.track) {
+        try {
+          if (open) {
+            await pub.track.unmute();
+          } else {
+            await pub.track.mute();
+          }
+        } catch (_) {}
       }
     }
 
@@ -1466,6 +1532,7 @@
       }
 
       micEnabled = false;
+      micGateOpen = false;
       updateMicButtonUI();
     }
 
@@ -1512,7 +1579,7 @@
       updateModeButtonsUI();
       highlightActiveMixTrack();
       setNowPlayingMeta('Chill Lo-Fi Vibes', 'Artista', DEFAULT_COVER);
-      setMicStatusMessage('Livello microfono: 0%', false);
+      setMicStatusMessage('Microfono spento (-60 dB)', false, false);
       document.getElementById('usersList').textContent = 'In attesa...';
       document.getElementById('usersList').title = '';
       document.getElementById('headerRoomBar').style.display = 'none';
@@ -1578,8 +1645,12 @@
         }
       });
 
-      lkRoom.on(LivekitClient.RoomEvent.LocalTrackPublished, (pub) => {
+      lkRoom.on(LivekitClient.RoomEvent.LocalTrackPublished, async (pub) => {
         if (pub && pub.kind === LivekitClient.Track.Kind.Audio && micEnabled) {
+          // Parte in standby (muto) finché non si supera la soglia in decibel
+          if (!micGateOpen && pub.track) {
+            try { await pub.track.mute(); } catch (_) {}
+          }
           startLocalMicMonitor();
         }
       });
@@ -1594,10 +1665,11 @@
 
       lkRoom.on(LivekitClient.RoomEvent.Disconnected, () => {
         micEnabled = false;
+        micGateOpen = false;
         stopLocalMicMonitor();
         cleanupRemoteAudioElements();
         updateMicButtonUI();
-        setMicStatusMessage('Connessione vocale disconnessa', true);
+        setMicStatusMessage('Connessione vocale disconnessa', true, false);
       });
 
       await lkRoom.connect(data.serverUrl, data.token);
@@ -1680,21 +1752,23 @@
         if (attempt < 8) {
           micMonitorRetryTimer = setTimeout(() => startLocalMicMonitor(attempt + 1), 250);
         } else {
-          setMicStatusMessage('Microfono attivo, ma traccia audio non rilevata', true);
+          setMicStatusMessage('Microfono attivo, ma traccia audio non rilevata', true, false);
         }
         return;
       }
 
       try {
-        localMicStream = new MediaStream([mediaStreamTrack]);
+        // Clona il MediaStreamTrack per analizzare sempre il segnale grezzo anche quando la traccia LiveKit è in mute()
+        const rawClone = mediaStreamTrack.clone();
+        localMicStream = new MediaStream([rawClone]);
         const micSource = micAudioCtx.createMediaStreamSource(localMicStream);
         micAnalyser = micAudioCtx.createAnalyser();
         micAnalyser.fftSize = 512;
-        micAnalyser.smoothingTimeConstant = 0.75;
+        micAnalyser.smoothingTimeConstant = 0.72;
         micSource.connect(micAnalyser);
         micDataArray = new Uint8Array(micAnalyser.fftSize);
       } catch (err) {
-        setMicStatusMessage(`Errore analisi microfono: ${err.message || 'non disponibile'}`, true);
+        setMicStatusMessage(`Errore analisi microfono: ${err.message || 'non disponibile'}`, true, false);
         return;
       }
 
@@ -1702,6 +1776,7 @@
         if (!micEnabled || !micAnalyser) {
           localVoiceDetected = false;
           aboveThresholdSince = null;
+          setMicTransmissionGate(false);
           evaluateDuckingState();
           return;
         }
@@ -1713,17 +1788,28 @@
           sumSquares += norm * norm;
         }
         const rms = Math.sqrt(sumSquares / micDataArray.length);
-        const pct = Math.min(100, Math.round(rms * 300));
-        setMicStatusMessage(`Livello microfono: ${pct}%`, false);
-
+        const currentDb = rmsToDb(rms);
         const now = performance.now();
-        if (rms >= VOICE_THRESHOLD) {
+
+        if (currentDb >= micThresholdDb) {
           if (aboveThresholdSince === null) aboveThresholdSince = now;
-          if (now - aboveThresholdSince >= VOICE_HOLD_MS) localVoiceDetected = true;
+          if (now - aboveThresholdSince >= VOICE_HOLD_MS) {
+            localVoiceDetected = true;
+            lastGateOpenTime = now;
+            setMicTransmissionGate(true);
+          }
         } else {
           aboveThresholdSince = null;
-          localVoiceDetected = false;
+          if (micGateOpen && (now - lastGateOpenTime >= GATE_HANGOVER_MS)) {
+            localVoiceDetected = false;
+            setMicTransmissionGate(false);
+          } else if (!micGateOpen) {
+            localVoiceDetected = false;
+          }
         }
+
+        const stateLabel = micGateOpen ? 'In trasmissione' : 'In standby';
+        setMicStatusMessage(`${stateLabel}: ${currentDb} dB (soglia ${micThresholdDb} dB)`, false, micGateOpen);
 
         evaluateDuckingState();
         micMeterRaf = requestAnimationFrame(tick);
@@ -1751,7 +1837,7 @@
       micDataArray = null;
       localVoiceDetected = false;
       aboveThresholdSince = null;
-      setMicStatusMessage('Livello microfono: 0%', false);
+      setMicStatusMessage('Microfono spento (-60 dB)', false, false);
       evaluateDuckingState();
     }
 
@@ -1833,6 +1919,13 @@
     renderMixTracks();
     preloadAudioSource(DEFAULT_TRACK);
     updatePlayPauseIcon();
+
+    const micThresholdRange = document.getElementById('micThresholdRange');
+    const micThresholdVal = document.getElementById('micThresholdVal');
+    micThresholdRange.addEventListener('input', () => {
+      micThresholdDb = Number(micThresholdRange.value);
+      micThresholdVal.textContent = `${micThresholdDb} dB`;
+    });
 
     document.getElementById('rhythmToggleBtn').addEventListener('click', async () => {
       rhythmColorEnabled = !rhythmColorEnabled;
@@ -1981,7 +2074,7 @@
           return;
         }
 
-        setMicStatusMessage('Connessione microfono in corso...', false);
+        setMicStatusMessage('Connessione microfono in corso...', false, false);
         const connected = await ensureLiveKitConnected();
         if (!connected || !lkRoom) {
           throw new Error('Impossibile collegarsi alla stanza vocale');
@@ -1990,13 +2083,20 @@
         await stopAndUnpublishLocalMic();
         await lkRoom.localParticipant.setMicrophoneEnabled(true);
         micEnabled = true;
+        micGateOpen = false;
+
+        const pub = getLocalMicPublication();
+        if (pub && pub.track) {
+          try { await pub.track.mute(); } catch (_) {}
+        }
+
         updateMicButtonUI();
-        setMicStatusMessage('Livello microfono: 0%', false);
+        setMicStatusMessage(`In standby: -60 dB (soglia ${micThresholdDb} dB)`, false, false);
         startLocalMicMonitor(0);
       } catch (err) {
         await stopAndUnpublishLocalMic();
         const reason = err && err.message ? err.message : 'Permesso microfono negato o non disponibile';
-        setMicStatusMessage(`Errore microfono: ${reason}`, true);
+        setMicStatusMessage(`Errore microfono: ${reason}`, true, false);
       }
     });
 
@@ -2084,7 +2184,7 @@
       try {
         await connectLiveKitRoom();
       } catch (err) {
-        setMicStatusMessage(`Voce non connessa: ${err.message || 'controlla rete/server'}`, true);
+        setMicStatusMessage(`Voce non connessa: ${err.message || 'controlla rete/server'}`, true, false);
       }
     });
   </script>
