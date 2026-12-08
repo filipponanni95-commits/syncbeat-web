@@ -802,7 +802,7 @@
       <input id="username" placeholder="Es. Marco" />
 
       <label for="roomCode">Codice stanza</label>
-      <input id="roomCode" placeholder="Es. AMICI1" />
+      <input id="roomCode" placeholder="Es. PALESTRA1" />
 
       <button id="joinBtn">Entra</button>
     </div>
@@ -897,15 +897,15 @@
       </div>
 
       <div id="micSectionCard" class="card">
-        <h3 class="card-title">Microfono</h3>
+        <h3 class="card-title">Microfono personale (solo tua voce)</h3>
         <div id="micLevelText" class="mic-level">Microfono spento (-60 dB)</div>
 
         <div class="mic-gate-box">
           <div class="mic-gate-header">
             <span>Soglia attivazione voce</span>
-            <span id="micThresholdVal" class="mic-gate-value">-38 dB</span>
+            <span id="micThresholdVal" class="mic-gate-value">-34 dB</span>
           </div>
-          <input id="micThresholdRange" type="range" min="-55" max="-15" step="1" value="-38" />
+          <input id="micThresholdRange" type="range" min="-55" max="-15" step="1" value="-34" />
         </div>
 
         <button id="micBtn" class="secondary">Attiva microfono</button>
@@ -1047,15 +1047,15 @@
     const DUCK_VOL = 0.20;
     const REMOTE_VOICE_THRESHOLD = 0.06;
     const VOICE_HOLD_MS = 110;
-    const GATE_HANGOVER_MS = 450;
-    const RELEASE_DELAY_MS = 350;
-    const MIN_BEAT_THEME_GAP_MS = 340;
+    const GATE_HANGOVER_MS = 400;
+    const RELEASE_DELAY_MS = 320;
+    const MIN_BEAT_THEME_GAP_MS = 380;
 
     let socket = null;
     let lkRoom = null;
     let micEnabled = false;
     let micGateOpen = false;
-    let micThresholdDb = -38;
+    let micThresholdDb = -34;
     let lastGateOpenTime = 0;
 
     let shuffleEnabled = false;
@@ -1084,13 +1084,7 @@
 
     let colorThemeIndex = 0;
     let lastThemeShiftTime = 0;
-    let rhythmAudioCtx = null;
-    let rhythmAnalyser = null;
-    let rhythmFreqArray = null;
-    let rhythmRafId = null;
-    let rhythmMediaSourceBound = false;
-    let beatEnergyAvg = 0.28;
-    let fallbackBeatTimer = null;
+    let rhythmBeatTimer = null;
 
     const remoteAudioElements = new Map();
 
@@ -1143,13 +1137,9 @@
     }
 
     function stopRhythmEngine() {
-      if (rhythmRafId) {
-        cancelAnimationFrame(rhythmRafId);
-        rhythmRafId = null;
-      }
-      if (fallbackBeatTimer) {
-        clearInterval(fallbackBeatTimer);
-        fallbackBeatTimer = null;
+      if (rhythmBeatTimer) {
+        clearInterval(rhythmBeatTimer);
+        rhythmBeatTimer = null;
       }
       setBeatPulse(0);
     }
@@ -1166,96 +1156,24 @@
       return current && typeof current.bpm === 'number' && current.bpm > 0 ? current.bpm : 120;
     }
 
-    function startFallbackBeatCycle() {
-      if (fallbackBeatTimer) {
-        clearInterval(fallbackBeatTimer);
-        fallbackBeatTimer = null;
+    function syncRhythmState() {
+      stopRhythmEngine();
+      if (!rhythmColorEnabled || audioEl.paused) {
+        return;
       }
       const bpm = getActiveTrackBpm();
       const beatsPerShift = bpm >= 105 ? 2 : 1;
-      const stepMs = Math.max(380, Math.round((60000 / bpm) * beatsPerShift));
+      const stepMs = Math.max(400, Math.round((60000 / bpm) * beatsPerShift));
 
-      fallbackBeatTimer = setInterval(() => {
+      rhythmBeatTimer = setInterval(() => {
         if (!rhythmColorEnabled || audioEl.paused) return;
         const now = performance.now();
-        setBeatPulse(0.7);
+        setBeatPulse(0.72);
         setTimeout(() => setBeatPulse(0), 140);
         if (now - lastThemeShiftTime >= MIN_BEAT_THEME_GAP_MS) {
           advanceColorTheme(now);
         }
       }, stepMs);
-    }
-
-    async function syncRhythmState() {
-      stopRhythmEngine();
-      if (!rhythmColorEnabled || audioEl.paused) {
-        return;
-      }
-
-      startFallbackBeatCycle();
-
-      try {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!rhythmAudioCtx) {
-          rhythmAudioCtx = new Ctx();
-        }
-        if (rhythmAudioCtx.state === 'suspended') {
-          await rhythmAudioCtx.resume().catch(() => {});
-        }
-
-        if (!rhythmMediaSourceBound) {
-          const sourceNode = rhythmAudioCtx.createMediaElementSource(audioEl);
-          rhythmAnalyser = rhythmAudioCtx.createAnalyser();
-          rhythmAnalyser.fftSize = 256;
-          rhythmAnalyser.smoothingTimeConstant = 0.72;
-          sourceNode.connect(rhythmAnalyser);
-          rhythmAnalyser.connect(rhythmAudioCtx.destination);
-          rhythmFreqArray = new Uint8Array(rhythmAnalyser.frequencyBinCount);
-          rhythmMediaSourceBound = true;
-        }
-
-        let lastActiveSampleAt = performance.now();
-
-        const analyzeFrame = () => {
-          if (!rhythmColorEnabled || audioEl.paused || !rhythmAnalyser || !rhythmFreqArray) {
-            setBeatPulse(0);
-            rhythmRafId = null;
-            return;
-          }
-
-          rhythmAnalyser.getByteFrequencyData(rhythmFreqArray);
-          let sum = 0;
-          const bins = Math.min(18, rhythmFreqArray.length);
-          for (let i = 1; i <= bins; i++) {
-            sum += rhythmFreqArray[i];
-          }
-          const energy = (sum / bins) / 255;
-          const now = performance.now();
-
-          if (energy > 0.03) {
-            lastActiveSampleAt = now;
-            if (fallbackBeatTimer) {
-              clearInterval(fallbackBeatTimer);
-              fallbackBeatTimer = null;
-            }
-            beatEnergyAvg = beatEnergyAvg * 0.88 + energy * 0.12;
-            const relativeKick = Math.max(0, (energy - beatEnergyAvg * 0.92) / 0.35);
-            setBeatPulse(Math.min(1, relativeKick));
-
-            if (energy > beatEnergyAvg * 1.15 && energy > 0.18 && (now - lastThemeShiftTime >= MIN_BEAT_THEME_GAP_MS)) {
-              advanceColorTheme(now);
-            }
-          } else if (now - lastActiveSampleAt > 900 && !fallbackBeatTimer) {
-            startFallbackBeatCycle();
-          }
-
-          rhythmRafId = requestAnimationFrame(analyzeFrame);
-        };
-
-        rhythmRafId = requestAnimationFrame(analyzeFrame);
-      } catch (_) {
-        startFallbackBeatCycle();
-      }
     }
 
     function updateRhythmToggleUI() {
@@ -1647,7 +1565,6 @@
 
       lkRoom.on(LivekitClient.RoomEvent.LocalTrackPublished, async (pub) => {
         if (pub && pub.kind === LivekitClient.Track.Kind.Audio && micEnabled) {
-          // Parte in standby (muto) finché non si supera la soglia in decibel
           if (!micGateOpen && pub.track) {
             try { await pub.track.mute(); } catch (_) {}
           }
@@ -1758,7 +1675,6 @@
       }
 
       try {
-        // Clona il MediaStreamTrack per analizzare sempre il segnale grezzo anche quando la traccia LiveKit è in mute()
         const rawClone = mediaStreamTrack.clone();
         localMicStream = new MediaStream([rawClone]);
         const micSource = micAudioCtx.createMediaStreamSource(localMicStream);
@@ -1808,7 +1724,7 @@
           }
         }
 
-        const stateLabel = micGateOpen ? 'In trasmissione' : 'In standby';
+        const stateLabel = micGateOpen ? 'Tua voce in onda' : 'In attesa della tua voce';
         setMicStatusMessage(`${stateLabel}: ${currentDb} dB (soglia ${micThresholdDb} dB)`, false, micGateOpen);
 
         evaluateDuckingState();
@@ -1858,7 +1774,6 @@
         currentTrackIndex = trackIndex;
       }
       localSoloMode = false;
-      beatEnergyAvg = 0.28;
       setNowPlayingMeta(title, artist, coverUrl);
       highlightActiveMixTrack();
       preloadAudioSource(url);
@@ -1927,12 +1842,12 @@
       micThresholdVal.textContent = `${micThresholdDb} dB`;
     });
 
-    document.getElementById('rhythmToggleBtn').addEventListener('click', async () => {
+    document.getElementById('rhythmToggleBtn').addEventListener('click', () => {
       rhythmColorEnabled = !rhythmColorEnabled;
       lastThemeShiftTime = 0;
       updateRhythmToggleUI();
       if (rhythmColorEnabled) {
-        await syncRhythmState();
+        syncRhythmState();
       } else {
         resetToDefaultPink();
       }
@@ -2081,7 +1996,12 @@
         }
 
         await stopAndUnpublishLocalMic();
-        await lkRoom.localParticipant.setMicrophoneEnabled(true);
+        await lkRoom.localParticipant.setMicrophoneEnabled(true, {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1
+        });
         micEnabled = true;
         micGateOpen = false;
 
@@ -2091,7 +2011,7 @@
         }
 
         updateMicButtonUI();
-        setMicStatusMessage(`In standby: -60 dB (soglia ${micThresholdDb} dB)`, false, false);
+        setMicStatusMessage(`In attesa della tua voce: -60 dB (soglia ${micThresholdDb} dB)`, false, false);
         startLocalMicMonitor(0);
       } catch (err) {
         await stopAndUnpublishLocalMic();
@@ -2158,7 +2078,7 @@
         syncMetaFromUrl(trackUrl);
 
         const targetServerTime = typeof executeAtServerTime === 'number' ? executeAtServerTime : (Date.now() + clockOffset);
-        const delay = Math.max(0, targetServerTime - (Date.now() + clockOffset));
+        const delay = Math.max(0, Math.min(1500, targetServerTime - (Date.now() + clockOffset)));
 
         pendingSyncTimer = setTimeout(async () => {
           pendingSyncTimer = null;
