@@ -937,7 +937,7 @@
       </div>
 
       <div id="micSectionCard" class="card">
-        <h3 class="card-title">Microfono personale (solo tua voce)</h3>
+        <h3 class="card-title">Microfono personale (filtro voce + dB)</h3>
         <div id="micLevelText" class="mic-level">Microfono spento (-60 dB)</div>
 
         <div class="mic-gate-box">
@@ -1117,6 +1117,7 @@
     let isDuckingActive = false;
 
     let micAudioCtx = null;
+    let micVoiceFilter = null;
     let micAnalyser = null;
     let micDataArray = null;
     let micMeterRaf = null;
@@ -1755,10 +1756,19 @@
         const rawClone = mediaStreamTrack.clone();
         localMicStream = new MediaStream([rawClone]);
         const micSource = micAudioCtx.createMediaStreamSource(localMicStream);
+
+        // Filtro passa-banda centrato sulla fascia vocale per attenuare rimbombi bassi e rumori estranei
+        micVoiceFilter = micAudioCtx.createBiquadFilter();
+        micVoiceFilter.type = 'bandpass';
+        micVoiceFilter.frequency.value = 1100;
+        micVoiceFilter.Q.value = 0.8;
+
         micAnalyser = micAudioCtx.createAnalyser();
         micAnalyser.fftSize = 512;
         micAnalyser.smoothingTimeConstant = 0.72;
-        micSource.connect(micAnalyser);
+
+        micSource.connect(micVoiceFilter);
+        micVoiceFilter.connect(micAnalyser);
         micDataArray = new Uint8Array(micAnalyser.fftSize);
       } catch (err) {
         setMicStatusMessage(`Errore analisi microfono: ${err.message || 'non disponibile'}`, true, false);
@@ -1826,6 +1836,7 @@
         });
         localMicStream = null;
       }
+      micVoiceFilter = null;
       micAnalyser = null;
       micDataArray = null;
       localVoiceDetected = false;
