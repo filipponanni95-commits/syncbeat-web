@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Test Sync + Voce (iOS Gain)</title>
+  <title>La Mela Sync · Musica + Walkie-Talkie</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
@@ -30,7 +30,7 @@
       color: #cbb5be;
       margin-top: 10px;
     }
-    input, select {
+    input {
       width: 100%;
       padding: 11px 12px;
       margin-top: 4px;
@@ -67,6 +67,31 @@
       background: #a8e6cf;
       color: #10241c;
     }
+    .mode-group {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .mode-btn {
+      flex: 1;
+      margin-top: 0;
+      padding: 10px;
+      font-size: 13px;
+    }
+    .mode-btn.selected {
+      background: #a8e6cf;
+      color: #10241c;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #2b2429;
+      color: #a8e6cf;
+      margin-bottom: 8px;
+    }
     .status {
       font-size: 13px;
       color: #cbb5be;
@@ -84,23 +109,34 @@
 </head>
 <body>
   <div id="lobby" class="box">
-    <h1>Test Musica Sincronizzata + Voce</h1>
+    <h1>La Mela Sync</h1>
     <label for="username">Nome</label>
     <input id="username" placeholder="Es. Marco" />
     <label for="roomCode">Codice stanza</label>
-    <input id="roomCode" placeholder="Es. TEST1" />
+    <input id="roomCode" placeholder="Es. GYM1" />
+
+    <label>Modalità di questo dispositivo</label>
+    <div class="mode-group">
+      <button id="modeMusicBtn" type="button" class="secondary mode-btn selected">Solo Musica HQ</button>
+      <button id="modeVoiceBtn" type="button" class="secondary mode-btn">Walkie-Talkie / Voce</button>
+    </div>
+    <div id="modeHint" class="status">
+      <strong>Solo Musica HQ:</strong> non apre mai il microfono su questo telefono, così evita il profilo chiamata Bluetooth.
+    </div>
+
     <button id="joinBtn">Entra nella stanza</button>
   </div>
 
   <div id="roomView" style="display: none;">
     <div class="box">
+      <div id="modeBadge" class="badge">MODALITÀ: SOLO MUSICA HQ</div>
       <div id="roomInfo" style="font-weight: 700; font-size: 15px;">Stanza</div>
       <div id="usersInfo" class="status">Partecipanti: in attesa...</div>
       <button id="leaveBtn" class="secondary">Esci</button>
     </div>
 
-    <div class="box">
-      <h1>1. Musica sincronizzata (Controllo Gain iOS)</h1>
+    <div id="musicCard" class="box">
+      <h1>Musica sincronizzata</h1>
       <div class="row">
         <button id="playBtn">Play per tutti</button>
         <button id="pauseBtn" class="secondary">Pausa per tutti</button>
@@ -110,8 +146,8 @@
       <input id="duckSlider" type="range" min="0" max="60" step="5" value="15" />
     </div>
 
-    <div class="box">
-      <h1>2. Microfono alla voce + abbassamento musica</h1>
+    <div id="voiceCard" class="box">
+      <h1>Walkie-talkie alla voce</h1>
       <button id="micToggleBtn" class="secondary">Attiva microfono</button>
       <div id="micStatus" class="status">Microfono: spento</div>
       <label for="thresholdSlider">Soglia voce (dB): <span id="thresholdLabel">-42 dB</span></label>
@@ -124,7 +160,6 @@
   <script>
     const SERVER_URL = 'https://syncbeat-server-fyxy.onrender.com';
 
-    // Genera un loop musicale WAV locale (stereo 44.1kHz) così non ha blocchi CORS su Web Audio iOS
     function createLocalLoopWavUrl() {
       const sampleRate = 44100;
       const durationSec = 8;
@@ -183,17 +218,18 @@
     const VOICE_HOLD_MS = 50;
     const VOICE_RELEASE_MS = 220;
 
+    // 'music' = mai microfono su questo dispositivo; 'voice' = microfono/walkie-talkie
+    let deviceMode = 'music';
+
     const audioEl = new Audio(TRACK_URL);
     audioEl.loop = true;
     audioEl.preload = 'auto';
     audioEl.playsInline = true;
 
-    // Context e GainNode dedicati esclusivamente alla musica (mai chiusi durante il toggle mic)
     let musicCtx = null;
     let musicSourceNode = null;
     let musicGainNode = null;
 
-    // Context dedicato esclusivamente al rilevatore voce del microfono
     let micCtx = null;
     let analyser = null;
     let timeData = null;
@@ -215,6 +251,26 @@
     let remoteSpeaking = false;
     let isDucked = false;
     const remoteEls = new Map();
+
+    function selectMode(mode) {
+      deviceMode = mode;
+      const mBtn = document.getElementById('modeMusicBtn');
+      const vBtn = document.getElementById('modeVoiceBtn');
+      const hint = document.getElementById('modeHint');
+
+      if (mode === 'music') {
+        mBtn.classList.add('selected');
+        vBtn.classList.remove('selected');
+        hint.innerHTML = '<strong>Solo Musica HQ:</strong> non apre mai il microfono su questo telefono, così evita il profilo chiamata Bluetooth.';
+      } else {
+        vBtn.classList.add('selected');
+        mBtn.classList.remove('selected');
+        hint.innerHTML = '<strong>Walkie-Talkie / Voce:</strong> abilita il microfono alla voce per parlare con il gruppo.';
+      }
+    }
+
+    document.getElementById('modeMusicBtn').addEventListener('click', () => selectMode('music'));
+    document.getElementById('modeVoiceBtn').addEventListener('click', () => selectMode('voice'));
 
     function ensureMusicGraph() {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -245,7 +301,7 @@
       document.getElementById('micStatus').textContent = text;
     }
 
-    function updateMusicDucking(force = false) {
+    function updateMusicDucking() {
       const shouldDuck = micGateOpen || remoteSpeaking;
       const target = shouldDuck ? duckedGain : FULL_GAIN;
       isDucked = shouldDuck;
@@ -272,7 +328,7 @@
     async function setMicGate(open) {
       if (micGateOpen === open) return;
       micGateOpen = open;
-      updateMusicDucking(true);
+      updateMusicDucking();
 
       const lkTrack = getLocalMicTrack();
       if (lkTrack) {
@@ -331,7 +387,7 @@
         micCtx = null;
       }
       micGateOpen = false;
-      updateMusicDucking(true);
+      updateMusicDucking();
       stopAllLocalMicTracks();
       if (lkRoom && lkRoom.localParticipant) {
         try { await lkRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}
@@ -345,6 +401,7 @@
     }
 
     async function startVoiceDetector() {
+      if (deviceMode !== 'voice') return;
       stopDetectorOnly();
 
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -482,7 +539,7 @@
         remoteSpeaking = speakers.some(
           (s) => s.identity !== lkRoom.localParticipant.identity && s.audioLevel > 0.05
         );
-        updateMusicDucking(true);
+        updateMusicDucking();
       });
 
       await lkRoom.connect(cfg.serverUrl, cfg.token);
@@ -492,7 +549,7 @@
       const pct = Number(e.target.value);
       duckedGain = pct / 100;
       document.getElementById('duckLabel').textContent = `${pct}%`;
-      updateMusicDucking(true);
+      updateMusicDucking();
     });
 
     document.getElementById('thresholdSlider').addEventListener('input', (e) => {
@@ -522,6 +579,10 @@
     });
 
     document.getElementById('micToggleBtn').addEventListener('click', async () => {
+      if (deviceMode !== 'voice') {
+        setMicStatus('Modalità Solo Musica HQ: microfono bloccato per preservare la qualità audio.');
+        return;
+      }
       ensureMusicGraph();
       if (micEnabled) {
         await hardDisableMicrophone();
@@ -563,6 +624,17 @@
       document.getElementById('roomView').style.display = 'block';
       document.getElementById('roomInfo').textContent = `Stanza: ${roomId} (${username})`;
 
+      const badge = document.getElementById('modeBadge');
+      const voiceCard = document.getElementById('voiceCard');
+      if (deviceMode === 'music') {
+        badge.textContent = 'MODALITÀ: SOLO MUSICA HQ';
+        voiceCard.style.display = 'none';
+        await hardDisableMicrophone();
+      } else {
+        badge.textContent = 'MODALITÀ: WALKIE-TALKIE / VOCE';
+        voiceCard.style.display = 'block';
+      }
+
       socket = io(SERVER_URL);
       socket.on('connect', () => {
         const t0 = Date.now();
@@ -596,7 +668,7 @@
           } else {
             audioEl.pause();
           }
-          updateMusicDucking(true);
+          updateMusicDucking();
         }, delay);
       });
 
