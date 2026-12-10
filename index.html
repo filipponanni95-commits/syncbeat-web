@@ -108,8 +108,8 @@
       <h1>2. Microfono alla voce + abbassamento musica</h1>
       <button id="micToggleBtn" class="secondary">Attiva microfono</button>
       <div id="micStatus" class="status">Microfono: spento</div>
-      <label for="thresholdSlider">Soglia voce (dB): <span id="thresholdLabel">-32 dB</span></label>
-      <input id="thresholdSlider" type="range" min="-50" max="-15" step="1" value="-32" />
+      <label for="thresholdSlider">Soglia voce (dB): <span id="thresholdLabel">-42 dB</span></label>
+      <input id="thresholdSlider" type="range" min="-55" max="-15" step="1" value="-42" />
     </div>
   </div>
 
@@ -139,7 +139,7 @@
 
     let micEnabled = false;
     let micGateOpen = false;
-    let voiceThresholdDb = -32;
+    let voiceThresholdDb = -42;
     let aboveSince = null;
     let lastVoiceTime = 0;
     let remoteSpeaking = false;
@@ -218,6 +218,63 @@
       updateMusicDucking();
     }
 
+    function stopAllLocalMicTracks() {
+      if (lkRoom && lkRoom.localParticipant && window.LivekitClient) {
+        const pubs = Array.from(lkRoom.localParticipant.audioTrackPublications.values());
+        for (const pub of pubs) {
+          const isMic = !pub.source || pub.source === LivekitClient.Track.Source.Microphone;
+          if (!isMic) continue;
+          try {
+            if (pub.track && pub.track.mediaStreamTrack) {
+              pub.track.mediaStreamTrack.enabled = false;
+              pub.track.mediaStreamTrack.stop();
+            }
+          } catch (_) {}
+          try {
+            if (pub.track) {
+              lkRoom.localParticipant.unpublishTrack(pub.track, true);
+            }
+          } catch (_) {}
+        }
+      }
+    }
+
+    async function hardDisableMicrophone() {
+      micEnabled = false;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (monitorStream) {
+        monitorStream.getTracks().forEach((t) => {
+          try {
+            t.enabled = false;
+            t.stop();
+          } catch (_) {}
+        });
+        monitorStream = null;
+      }
+      if (audioCtx) {
+        try { await audioCtx.close(); } catch (_) {}
+        audioCtx = null;
+      }
+      analyser = null;
+      timeData = null;
+      aboveSince = null;
+      micGateOpen = false;
+      updateMusicDucking();
+      stopAllLocalMicTracks();
+      if (lkRoom && lkRoom.localParticipant) {
+        try { await lkRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}
+      }
+      const btn = document.getElementById('micToggleBtn');
+      if (btn) {
+        btn.textContent = 'Attiva microfono';
+        btn.classList.remove('active');
+      }
+      setMicStatus('Microfono: spento');
+    }
+
     async function startVoiceDetector() {
       const lkTrack = getLocalMicTrack();
       if (!lkTrack || !lkTrack.mediaStreamTrack) return;
@@ -286,23 +343,6 @@
       };
 
       rafId = requestAnimationFrame(loop);
-    }
-
-    function stopVoiceDetector() {
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-      }
-      if (monitorStream) {
-        monitorStream.getTracks().forEach((t) => {
-          try { t.stop(); } catch (_) {}
-        });
-        monitorStream = null;
-      }
-      analyser = null;
-      timeData = null;
-      aboveSince = null;
-      setMicGate(false);
     }
 
     async function connectLiveKit() {
@@ -382,38 +422,33 @@
     });
 
     document.getElementById('micToggleBtn').addEventListener('click', async () => {
-      const btn = document.getElementById('micToggleBtn');
-      if (!micEnabled) {
-        try {
-          if (!lkRoom || lkRoom.state !== LivekitClient.ConnectionState.Connected) {
-            await connectLiveKit();
-          }
-          await lkRoom.localParticipant.setMicrophoneEnabled(true, {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: false,
-            channelCount: 1
-          });
-          const track = getLocalMicTrack();
-          if (track) await track.mute();
+      if (micEnabled) {
+        await hardDisableMicrophone();
+        return;
+      }
+      try {
+        if (!lkRoom || lkRoom.state !== LivekitClient.ConnectionState.Connected) {
+          await connectLiveKit();
+        }
+        await hardDisableMicrophone();
+        await lkRoom.localParticipant.setMicrophoneEnabled(true, {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1
+        });
+        const track = getLocalMicTrack();
+        if (track) await track.mute();
 
-          micEnabled = true;
-          btn.textContent = 'Disattiva microfono';
-          btn.classList.add('active');
-          setMicStatus('Microfono pronto: parla per aprire');
-          await startVoiceDetector();
-        } catch (err) {
-          setMicStatus(`Errore microfono: ${err.message || err}`);
-        }
-      } else {
-        micEnabled = false;
-        stopVoiceDetector();
-        if (lkRoom && lkRoom.localParticipant) {
-          try { await lkRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}
-        }
-        btn.textContent = 'Attiva microfono';
-        btn.classList.remove('active');
-        setMicStatus('Microfono: spento');
+        micEnabled = true;
+        const btn = document.getElementById('micToggleBtn');
+        btn.textContent = 'Disattiva microfono';
+        btn.classList.add('active');
+        setMicStatus('Microfono pronto: parla a distanza normale');
+        await startVoiceDetector();
+      } catch (err) {
+        await hardDisableMicrophone();
+        setMicStatus(`Errore microfono: ${err.message || err}`);
       }
     });
 
@@ -474,8 +509,7 @@
 
     document.getElementById('leaveBtn').addEventListener('click', async () => {
       if (syncTimer) clearTimeout(syncTimer);
-      micEnabled = false;
-      stopVoiceDetector();
+      await hardDisableMicrophone();
       try { audioEl.pause(); audioEl.volume = FULL_VOLUME; } catch (_) {}
       for (const [, item] of remoteEls.entries()) {
         try {
