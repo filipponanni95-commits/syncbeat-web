@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Test Sync + Voce</title>
+  <title>Test Sync + Voce (iOS Gain)</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
@@ -30,7 +30,7 @@
       color: #cbb5be;
       margin-top: 10px;
     }
-    input {
+    input, select {
       width: 100%;
       padding: 11px 12px;
       margin-top: 4px;
@@ -100,15 +100,14 @@
     </div>
 
     <div class="box">
-      <h1>1. Musica sincronizzata</h1>
-      <div id="trackLabel" class="status">Traccia: SoundHelix Song 1</div>
+      <h1>1. Musica sincronizzata (Controllo Gain iOS)</h1>
       <div class="row">
         <button id="playBtn">Play per tutti</button>
         <button id="pauseBtn" class="secondary">Pausa per tutti</button>
       </div>
-      <div id="musicStatus" class="status">Volume musica: 100% (reale 100%)</div>
-      <label for="duckSlider">Volume quando c'è voce: <span id="duckLabel">20%</span></label>
-      <input id="duckSlider" type="range" min="5" max="60" step="5" value="20" />
+      <div id="musicStatus" class="status">Gain musica: 100%</div>
+      <label for="duckSlider">Volume quando c'è voce: <span id="duckLabel">15%</span></label>
+      <input id="duckSlider" type="range" min="0" max="60" step="5" value="15" />
     </div>
 
     <div class="box">
@@ -124,19 +123,82 @@
   <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
   <script>
     const SERVER_URL = 'https://syncbeat-server-fyxy.onrender.com';
-    const TRACK_URL = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
 
-    const FULL_VOLUME = 1.0;
-    let duckedVolume = 0.20;
-    const VOICE_HOLD_MS = 60;
+    // Genera un loop musicale WAV locale (stereo 44.1kHz) così non ha blocchi CORS su Web Audio iOS
+    function createLocalLoopWavUrl() {
+      const sampleRate = 44100;
+      const durationSec = 8;
+      const numSamples = sampleRate * durationSec;
+      const numChannels = 2;
+      const bytesPerSample = 2;
+      const dataSize = numSamples * numChannels * bytesPerSample;
+      const buffer = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(buffer);
+
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * numChannels * bytesPerSample, true);
+      view.setUint16(32, numChannels * bytesPerSample, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, dataSize, true);
+
+      const chords = [
+        [220.0, 261.63, 329.63],
+        [174.61, 220.0, 261.63],
+        [130.81, 196.0, 261.63],
+        [196.0, 246.94, 293.66]
+      ];
+
+      let offset = 44;
+      for (let i = 0; i < numSamples; i++) {
+        const t = i / sampleRate;
+        const beat = (t * 2) % 1;
+        const chord = chords[Math.floor(t / 2) % chords.length];
+        const kick = Math.exp(-beat * 14) * Math.sin(2 * Math.PI * (52 + 70 * Math.exp(-beat * 28)) * beat) * 0.45;
+        let pad = 0;
+        for (const f of chord) pad += Math.sin(2 * Math.PI * f * t) * 0.11;
+        const env = 0.7 + 0.3 * Math.sin(2 * Math.PI * 2 * t);
+        const l = Math.max(-1, Math.min(1, kick + pad * env));
+        const r = Math.max(-1, Math.min(1, kick + pad * (1.7 - env)));
+        view.setInt16(offset, l * 32767, true);
+        view.setInt16(offset + 2, r * 32767, true);
+        offset += 4;
+      }
+      return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+    }
+
+    const TRACK_URL = createLocalLoopWavUrl();
+    const FULL_GAIN = 1.0;
+    let duckedGain = 0.15;
+    const VOICE_HOLD_MS = 50;
     const VOICE_RELEASE_MS = 220;
-    const RAMP_DURATION_MS = 80;
 
-    // Elemento audio musicale puro: non viene collegato a Web Audio API né alterato come qualità
     const audioEl = new Audio(TRACK_URL);
+    audioEl.loop = true;
     audioEl.preload = 'auto';
     audioEl.playsInline = true;
-    audioEl.volume = FULL_VOLUME;
+
+    // Context e GainNode dedicati esclusivamente alla musica (mai chiusi durante il toggle mic)
+    let musicCtx = null;
+    let musicSourceNode = null;
+    let musicGainNode = null;
+
+    // Context dedicato esclusivamente al rilevatore voce del microfono
+    let micCtx = null;
+    let analyser = null;
+    let timeData = null;
+    let rafId = null;
+    let monitorStream = null;
 
     let socket = null;
     let lkRoom = null;
@@ -152,14 +214,23 @@
     let lastVoiceTime = 0;
     let remoteSpeaking = false;
     let isDucked = false;
-    let rampRafId = null;
-
-    let audioCtx = null;
-    let analyser = null;
-    let timeData = null;
-    let rafId = null;
-    let monitorStream = null;
     const remoteEls = new Map();
+
+    function ensureMusicGraph() {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!musicCtx) {
+        musicCtx = new Ctx();
+        musicSourceNode = musicCtx.createMediaElementSource(audioEl);
+        musicGainNode = musicCtx.createGain();
+        musicGainNode.gain.value = isDucked ? duckedGain : FULL_GAIN;
+        musicSourceNode.connect(musicGainNode);
+        musicGainNode.connect(musicCtx.destination);
+      }
+      if (musicCtx.state === 'suspended') {
+        musicCtx.resume().catch(() => {});
+      }
+    }
 
     function rmsToDb(rms) {
       if (!rms || rms <= 0.00001) return -60;
@@ -174,73 +245,22 @@
       document.getElementById('micStatus').textContent = text;
     }
 
-    function stopVolumeRamp() {
-      if (rampRafId) {
-        cancelAnimationFrame(rampRafId);
-        rampRafId = null;
-      }
-    }
-
-    function applyMusicVolume(targetVol, shouldDuck) {
-      stopVolumeRamp();
-      const clampedTarget = Math.max(0, Math.min(1, targetVol));
-      const startVol = Math.max(0, Math.min(1, audioEl.volume));
-
-      if (Math.abs(clampedTarget - startVol) < 0.005) {
-        audioEl.volume = clampedTarget;
-        setMusicStatus(
-          `Volume musica: ${Math.round(clampedTarget * 100)}% (reale ${Math.round(audioEl.volume * 100)}%)${shouldDuck ? ' · abbassato' : ''}`
-        );
-        return;
-      }
-
-      const startTime = performance.now();
-      const step = (now) => {
-        const progress = Math.min(1, (now - startTime) / RAMP_DURATION_MS);
-        audioEl.volume = startVol + (clampedTarget - startVol) * progress;
-        setMusicStatus(
-          `Volume musica: ${Math.round(clampedTarget * 100)}% (reale ${Math.round(audioEl.volume * 100)}%)${shouldDuck ? ' · abbassato' : ''}`
-        );
-        if (progress < 1) {
-          rampRafId = requestAnimationFrame(step);
-        } else {
-          rampRafId = null;
-          audioEl.volume = clampedTarget;
-          setMusicStatus(
-            `Volume musica: ${Math.round(clampedTarget * 100)}% (reale ${Math.round(audioEl.volume * 100)}%)${shouldDuck ? ' · abbassato' : ''}`
-          );
-        }
-      };
-
-      rampRafId = requestAnimationFrame(step);
-    }
-
     function updateMusicDucking(force = false) {
       const shouldDuck = micGateOpen || remoteSpeaking;
-      const target = shouldDuck ? duckedVolume : FULL_VOLUME;
-      const volumeDrifted = Math.abs(audioEl.volume - target) > 0.02;
+      const target = shouldDuck ? duckedGain : FULL_GAIN;
+      isDucked = shouldDuck;
 
-      if (!force && shouldDuck === isDucked && !volumeDrifted) {
-        return;
+      if (musicGainNode && musicCtx) {
+        if (musicCtx.state === 'suspended') {
+          musicCtx.resume().catch(() => {});
+        }
+        const now = musicCtx.currentTime;
+        musicGainNode.gain.cancelScheduledValues(now);
+        musicGainNode.gain.setTargetAtTime(target, now, 0.025);
       }
 
-      isDucked = shouldDuck;
-      applyMusicVolume(target, shouldDuck);
+      setMusicStatus(`Gain musica: ${Math.round(target * 100)}%${shouldDuck ? ' · abbassato' : ''}`);
     }
-
-    // Riallinea il volume se l'audio riparte o viene toccato da un evento esterno
-    ['play', 'playing', 'volumechange'].forEach((evName) => {
-      audioEl.addEventListener(evName, () => {
-        const shouldDuck = micGateOpen || remoteSpeaking;
-        const expected = shouldDuck ? duckedVolume : FULL_VOLUME;
-        if (Math.abs(audioEl.volume - expected) > 0.03 && !rampRafId) {
-          audioEl.volume = expected;
-          setMusicStatus(
-            `Volume musica: ${Math.round(expected * 100)}% (reale ${Math.round(audioEl.volume * 100)}%)${shouldDuck ? ' · abbassato' : ''}`
-          );
-        }
-      });
-    });
 
     function getLocalMicTrack() {
       if (!lkRoom || !lkRoom.localParticipant || !window.LivekitClient) return null;
@@ -250,10 +270,7 @@
     }
 
     async function setMicGate(open) {
-      if (micGateOpen === open) {
-        updateMusicDucking();
-        return;
-      }
+      if (micGateOpen === open) return;
       micGateOpen = open;
       updateMusicDucking(true);
 
@@ -309,9 +326,9 @@
     async function hardDisableMicrophone() {
       micEnabled = false;
       stopDetectorOnly();
-      if (audioCtx) {
-        try { await audioCtx.close(); } catch (_) {}
-        audioCtx = null;
+      if (micCtx) {
+        try { await micCtx.close(); } catch (_) {}
+        micCtx = null;
       }
       micGateOpen = false;
       updateMusicDucking(true);
@@ -332,16 +349,16 @@
 
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) {
-        setMicStatus('Web Audio non supportato su questo browser');
+        setMicStatus('Web Audio non supportato');
         return;
       }
 
       try {
-        if (!audioCtx || audioCtx.state === 'closed') {
-          audioCtx = new Ctx();
+        if (!micCtx || micCtx.state === 'closed') {
+          micCtx = new Ctx();
         }
-        if (audioCtx.state === 'suspended') {
-          await audioCtx.resume();
+        if (micCtx.state === 'suspended') {
+          await micCtx.resume();
         }
 
         monitorStream = await navigator.mediaDevices.getUserMedia({
@@ -354,15 +371,15 @@
           video: false
         });
 
-        const source = audioCtx.createMediaStreamSource(monitorStream);
-        const bandpass = audioCtx.createBiquadFilter();
+        const source = micCtx.createMediaStreamSource(monitorStream);
+        const bandpass = micCtx.createBiquadFilter();
         bandpass.type = 'bandpass';
         bandpass.frequency.value = 1100;
         bandpass.Q.value = 0.8;
 
-        analyser = audioCtx.createAnalyser();
+        analyser = micCtx.createAnalyser();
         analyser.fftSize = 256;
-        analyser.smoothingTimeConstant = 0.45;
+        analyser.smoothingTimeConstant = 0.4;
 
         source.connect(bandpass);
         bandpass.connect(analyser);
@@ -373,8 +390,11 @@
         const loop = (now) => {
           if (!micEnabled || !analyser) return;
 
-          if (audioCtx && audioCtx.state === 'suspended') {
-            audioCtx.resume().catch(() => {});
+          if (micCtx && micCtx.state === 'suspended') {
+            micCtx.resume().catch(() => {});
+          }
+          if (musicCtx && musicCtx.state === 'suspended') {
+            musicCtx.resume().catch(() => {});
           }
 
           analyser.getByteTimeDomainData(timeData);
@@ -397,8 +417,6 @@
               setMicGate(false);
             }
           }
-
-          updateMusicDucking();
 
           if (now - lastUiUpdate >= 60) {
             lastUiUpdate = now;
@@ -472,7 +490,7 @@
 
     document.getElementById('duckSlider').addEventListener('input', (e) => {
       const pct = Number(e.target.value);
-      duckedVolume = pct / 100;
+      duckedGain = pct / 100;
       document.getElementById('duckLabel').textContent = `${pct}%`;
       updateMusicDucking(true);
     });
@@ -483,11 +501,12 @@
     });
 
     document.getElementById('playBtn').addEventListener('click', () => {
+      ensureMusicGraph();
       if (!socket || !socket.connected) return;
       socket.emit('playback_command', {
         roomId,
         action: 'PLAY',
-        trackUrl: audioEl.src || TRACK_URL,
+        trackUrl: 'LOCAL_SYNC_BEAT',
         trackPosition: audioEl.currentTime || 0
       });
     });
@@ -497,12 +516,13 @@
       socket.emit('playback_command', {
         roomId,
         action: 'PAUSE',
-        trackUrl: audioEl.src || TRACK_URL,
+        trackUrl: 'LOCAL_SYNC_BEAT',
         trackPosition: audioEl.currentTime || 0
       });
     });
 
     document.getElementById('micToggleBtn').addEventListener('click', async () => {
+      ensureMusicGraph();
       if (micEnabled) {
         await hardDisableMicrophone();
         return;
@@ -525,7 +545,7 @@
         const btn = document.getElementById('micToggleBtn');
         btn.textContent = 'Disattiva microfono';
         btn.classList.add('active');
-        setMicStatus('Microfono pronto: parla a distanza normale');
+        setMicStatus('Microfono pronto: parla per abbassare la musica');
         await startVoiceDetector();
       } catch (err) {
         await hardDisableMicrophone();
@@ -538,6 +558,7 @@
       roomId = (document.getElementById('roomCode').value || '').trim().toUpperCase();
       if (!roomId) return alert('Inserisci un codice stanza');
 
+      ensureMusicGraph();
       document.getElementById('lobby').style.display = 'none';
       document.getElementById('roomView').style.display = 'block';
       document.getElementById('roomInfo').textContent = `Stanza: ${roomId} (${username})`;
@@ -560,18 +581,15 @@
         document.getElementById('usersInfo').textContent = `Partecipanti: ${names || 'nessuno'}`;
       });
 
-      socket.on('sync_playback', ({ action, trackUrl, trackPosition, executeAtServerTime }) => {
+      socket.on('sync_playback', ({ action, trackPosition, executeAtServerTime }) => {
+        ensureMusicGraph();
         if (syncTimer) clearTimeout(syncTimer);
-        if (trackUrl && audioEl.src !== trackUrl) {
-          audioEl.src = trackUrl;
-          audioEl.load();
-        }
         const nowServer = Date.now() + clockOffset;
         const delay = Math.max(0, Math.min(1500, (executeAtServerTime || nowServer) - nowServer));
 
         syncTimer = setTimeout(async () => {
           if (typeof trackPosition === 'number' && !Number.isNaN(trackPosition)) {
-            try { audioEl.currentTime = Math.max(0, trackPosition); } catch (_) {}
+            try { audioEl.currentTime = Math.max(0, trackPosition % 8); } catch (_) {}
           }
           if (action === 'PLAY') {
             try { await audioEl.play(); } catch (_) {}
@@ -591,9 +609,8 @@
 
     document.getElementById('leaveBtn').addEventListener('click', async () => {
       if (syncTimer) clearTimeout(syncTimer);
-      stopVolumeRamp();
       await hardDisableMicrophone();
-      try { audioEl.pause(); audioEl.volume = FULL_VOLUME; } catch (_) {}
+      try { audioEl.pause(); } catch (_) {}
       for (const [, item] of remoteEls.entries()) {
         try {
           item.track.detach(item.el);
