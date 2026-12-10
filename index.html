@@ -41,6 +41,11 @@
       font-size: 15px;
       box-sizing: border-box;
     }
+    input[type="range"] {
+      padding: 6px 0;
+      background: transparent;
+      border: none;
+    }
     button {
       width: 100%;
       padding: 12px;
@@ -101,7 +106,9 @@
         <button id="playBtn">Play per tutti</button>
         <button id="pauseBtn" class="secondary">Pausa per tutti</button>
       </div>
-      <div id="musicStatus" class="status">Volume musica: 100%</div>
+      <div id="musicStatus" class="status">Volume musica: 100% (reale 100%)</div>
+      <label for="duckSlider">Volume quando c'è voce: <span id="duckLabel">20%</span></label>
+      <input id="duckSlider" type="range" min="5" max="60" step="5" value="20" />
     </div>
 
     <div class="box">
@@ -120,9 +127,10 @@
     const TRACK_URL = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
 
     const FULL_VOLUME = 1.0;
-    const DUCKED_VOLUME = 0.25;
-    const VOICE_HOLD_MS = 120;
-    const VOICE_RELEASE_MS = 350;
+    let duckedVolume = 0.20;
+    const VOICE_HOLD_MS = 60;
+    const VOICE_RELEASE_MS = 220;
+    const RAMP_DURATION_MS = 80;
 
     // Elemento audio musicale puro: non viene collegato a Web Audio API né alterato come qualità
     const audioEl = new Audio(TRACK_URL);
@@ -144,7 +152,7 @@
     let lastVoiceTime = 0;
     let remoteSpeaking = false;
     let isDucked = false;
-    let volTimer = null;
+    let rampRafId = null;
 
     let audioCtx = null;
     let analyser = null;
@@ -166,36 +174,73 @@
       document.getElementById('micStatus').textContent = text;
     }
 
-    function rampMusicVolume(targetVol) {
-      if (volTimer) {
-        clearInterval(volTimer);
-        volTimer = null;
+    function stopVolumeRamp() {
+      if (rampRafId) {
+        cancelAnimationFrame(rampRafId);
+        rampRafId = null;
       }
-      const startVol = audioEl.volume;
-      const delta = targetVol - startVol;
-      if (Math.abs(delta) < 0.01) {
-        audioEl.volume = targetVol;
-        return;
-      }
-      let step = 0;
-      const steps = 6;
-      volTimer = setInterval(() => {
-        step++;
-        audioEl.volume = Math.max(0, Math.min(1, startVol + (delta * step) / steps));
-        if (step >= steps) {
-          clearInterval(volTimer);
-          volTimer = null;
-        }
-      }, 25);
     }
 
-    function updateMusicDucking() {
-      const shouldDuck = micGateOpen || remoteSpeaking;
-      isDucked = shouldDuck;
-      const target = shouldDuck ? DUCKED_VOLUME : FULL_VOLUME;
-      rampMusicVolume(target);
-      setMusicStatus(`Volume musica: ${Math.round(target * 100)}%${shouldDuck ? ' (abbassato)' : ''}`);
+    function applyMusicVolume(targetVol, shouldDuck) {
+      stopVolumeRamp();
+      const clampedTarget = Math.max(0, Math.min(1, targetVol));
+      const startVol = Math.max(0, Math.min(1, audioEl.volume));
+
+      if (Math.abs(clampedTarget - startVol) < 0.005) {
+        audioEl.volume = clampedTarget;
+        setMusicStatus(
+          `Volume musica: ${Math.round(clampedTarget * 100)}% (reale ${Math.round(audioEl.volume * 100)}%)${shouldDuck ? ' · abbassato' : ''}`
+        );
+        return;
+      }
+
+      const startTime = performance.now();
+      const step = (now) => {
+        const progress = Math.min(1, (now - startTime) / RAMP_DURATION_MS);
+        audioEl.volume = startVol + (clampedTarget - startVol) * progress;
+        setMusicStatus(
+          `Volume musica: ${Math.round(clampedTarget * 100)}% (reale ${Math.round(audioEl.volume * 100)}%)${shouldDuck ? ' · abbassato' : ''}`
+        );
+        if (progress < 1) {
+          rampRafId = requestAnimationFrame(step);
+        } else {
+          rampRafId = null;
+          audioEl.volume = clampedTarget;
+          setMusicStatus(
+            `Volume musica: ${Math.round(clampedTarget * 100)}% (reale ${Math.round(audioEl.volume * 100)}%)${shouldDuck ? ' · abbassato' : ''}`
+          );
+        }
+      };
+
+      rampRafId = requestAnimationFrame(step);
     }
+
+    function updateMusicDucking(force = false) {
+      const shouldDuck = micGateOpen || remoteSpeaking;
+      const target = shouldDuck ? duckedVolume : FULL_VOLUME;
+      const volumeDrifted = Math.abs(audioEl.volume - target) > 0.02;
+
+      if (!force && shouldDuck === isDucked && !volumeDrifted) {
+        return;
+      }
+
+      isDucked = shouldDuck;
+      applyMusicVolume(target, shouldDuck);
+    }
+
+    // Riallinea il volume se l'audio riparte o viene toccato da un evento esterno
+    ['play', 'playing', 'volumechange'].forEach((evName) => {
+      audioEl.addEventListener(evName, () => {
+        const shouldDuck = micGateOpen || remoteSpeaking;
+        const expected = shouldDuck ? duckedVolume : FULL_VOLUME;
+        if (Math.abs(audioEl.volume - expected) > 0.03 && !rampRafId) {
+          audioEl.volume = expected;
+          setMusicStatus(
+            `Volume musica: ${Math.round(expected * 100)}% (reale ${Math.round(audioEl.volume * 100)}%)${shouldDuck ? ' · abbassato' : ''}`
+          );
+        }
+      });
+    });
 
     function getLocalMicTrack() {
       if (!lkRoom || !lkRoom.localParticipant || !window.LivekitClient) return null;
@@ -205,8 +250,13 @@
     }
 
     async function setMicGate(open) {
-      if (micGateOpen === open) return;
+      if (micGateOpen === open) {
+        updateMusicDucking();
+        return;
+      }
       micGateOpen = open;
+      updateMusicDucking(true);
+
       const lkTrack = getLocalMicTrack();
       if (lkTrack) {
         try {
@@ -214,7 +264,6 @@
           else await lkTrack.mute();
         } catch (_) {}
       }
-      updateMusicDucking();
     }
 
     function stopDetectorOnly() {
@@ -265,7 +314,7 @@
         audioCtx = null;
       }
       micGateOpen = false;
-      updateMusicDucking();
+      updateMusicDucking(true);
       stopAllLocalMicTracks();
       if (lkRoom && lkRoom.localParticipant) {
         try { await lkRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}
@@ -295,7 +344,6 @@
           await audioCtx.resume();
         }
 
-        // Stream dedicato al solo misuratore di livello per evitare problemi col clone LiveKit su iOS/Safari
         monitorStream = await navigator.mediaDevices.getUserMedia({
           audio: {
             echoCancellation: true,
@@ -313,8 +361,8 @@
         bandpass.Q.value = 0.8;
 
         analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 512;
-        analyser.smoothingTimeConstant = 0.6;
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.45;
 
         source.connect(bandpass);
         bandpass.connect(analyser);
@@ -350,7 +398,9 @@
             }
           }
 
-          if (now - lastUiUpdate >= 80) {
+          updateMusicDucking();
+
+          if (now - lastUiUpdate >= 60) {
             lastUiUpdate = now;
             const duckTag = isDucked ? ' · musica abbassata' : '';
             setMicStatus(
@@ -414,11 +464,18 @@
         remoteSpeaking = speakers.some(
           (s) => s.identity !== lkRoom.localParticipant.identity && s.audioLevel > 0.05
         );
-        updateMusicDucking();
+        updateMusicDucking(true);
       });
 
       await lkRoom.connect(cfg.serverUrl, cfg.token);
     }
+
+    document.getElementById('duckSlider').addEventListener('input', (e) => {
+      const pct = Number(e.target.value);
+      duckedVolume = pct / 100;
+      document.getElementById('duckLabel').textContent = `${pct}%`;
+      updateMusicDucking(true);
+    });
 
     document.getElementById('thresholdSlider').addEventListener('input', (e) => {
       voiceThresholdDb = Number(e.target.value);
@@ -521,6 +578,7 @@
           } else {
             audioEl.pause();
           }
+          updateMusicDucking(true);
         }, delay);
       });
 
@@ -533,6 +591,7 @@
 
     document.getElementById('leaveBtn').addEventListener('click', async () => {
       if (syncTimer) clearTimeout(syncTimer);
+      stopVolumeRamp();
       await hardDisableMicrophone();
       try { audioEl.pause(); audioEl.volume = FULL_VOLUME; } catch (_) {}
       for (const [, item] of remoteEls.entries()) {
