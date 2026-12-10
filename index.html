@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>La Mela Sync · Musica + Walkie-Talkie</title>
+  <title>La Mela Sync · 2-in-1 (Musica + Comunicazione)</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
@@ -22,7 +22,15 @@
     }
     h1 {
       font-size: 18px;
-      margin: 0 0 12px;
+      margin: 0 0 8px;
+    }
+    .subtitle {
+      font-size: 12px;
+      color: #a8e6cf;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 10px;
     }
     label {
       display: block;
@@ -67,31 +75,6 @@
       background: #a8e6cf;
       color: #10241c;
     }
-    .mode-group {
-      display: flex;
-      gap: 8px;
-      margin-top: 6px;
-    }
-    .mode-btn {
-      flex: 1;
-      margin-top: 0;
-      padding: 10px;
-      font-size: 13px;
-    }
-    .mode-btn.selected {
-      background: #a8e6cf;
-      color: #10241c;
-    }
-    .badge {
-      display: inline-block;
-      font-size: 12px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: #2b2429;
-      color: #a8e6cf;
-      margin-bottom: 8px;
-    }
     .status {
       font-size: 13px;
       color: #cbb5be;
@@ -109,45 +92,39 @@
 </head>
 <body>
   <div id="lobby" class="box">
+    <div class="subtitle">Programma Unificato · 2 Moduli</div>
     <h1>La Mela Sync</h1>
     <label for="username">Nome</label>
     <input id="username" placeholder="Es. Marco" />
     <label for="roomCode">Codice stanza</label>
     <input id="roomCode" placeholder="Es. GYM1" />
-
-    <label>Modalità di questo dispositivo</label>
-    <div class="mode-group">
-      <button id="modeMusicBtn" type="button" class="secondary mode-btn selected">Solo Musica HQ</button>
-      <button id="modeVoiceBtn" type="button" class="secondary mode-btn">Walkie-Talkie / Voce</button>
-    </div>
-    <div id="modeHint" class="status">
-      <strong>Solo Musica HQ:</strong> non apre mai il microfono su questo telefono, così evita il profilo chiamata Bluetooth.
-    </div>
-
-    <button id="joinBtn">Entra nella stanza</button>
+    <button id="joinBtn">Avvia i moduli</button>
   </div>
 
   <div id="roomView" style="display: none;">
     <div class="box">
-      <div id="modeBadge" class="badge">MODALITÀ: SOLO MUSICA HQ</div>
       <div id="roomInfo" style="font-weight: 700; font-size: 15px;">Stanza</div>
       <div id="usersInfo" class="status">Partecipanti: in attesa...</div>
-      <button id="leaveBtn" class="secondary">Esci</button>
+      <button id="leaveBtn" class="secondary">Chiudi tutto</button>
     </div>
 
-    <div id="musicCard" class="box">
-      <h1>Musica sincronizzata</h1>
+    <!-- MODULO 1: MUSICA -->
+    <div id="moduleMusic" class="box">
+      <div class="subtitle">Modulo 1 · Musica Sincronizzata</div>
+      <h1>Player Musicale</h1>
       <div class="row">
         <button id="playBtn">Play per tutti</button>
         <button id="pauseBtn" class="secondary">Pausa per tutti</button>
       </div>
       <div id="musicStatus" class="status">Gain musica: 100%</div>
-      <label for="duckSlider">Volume quando c'è voce: <span id="duckLabel">15%</span></label>
+      <label for="duckSlider">Abbassamento musica durante la voce: <span id="duckLabel">15%</span></label>
       <input id="duckSlider" type="range" min="0" max="60" step="5" value="15" />
     </div>
 
-    <div id="voiceCard" class="box">
-      <h1>Walkie-talkie alla voce</h1>
+    <!-- MODULO 2: COMUNICAZIONE -->
+    <div id="moduleVoice" class="box">
+      <div class="subtitle">Modulo 2 · Comunicazione</div>
+      <h1>Walkie-Talkie</h1>
       <button id="micToggleBtn" class="secondary">Attiva microfono</button>
       <div id="micStatus" class="status">Microfono: spento</div>
       <label for="thresholdSlider">Soglia voce (dB): <span id="thresholdLabel">-42 dB</span></label>
@@ -160,411 +137,492 @@
   <script>
     const SERVER_URL = 'https://syncbeat-server-fyxy.onrender.com';
 
-    function createLocalLoopWavUrl() {
-      const sampleRate = 44100;
-      const durationSec = 8;
-      const numSamples = sampleRate * durationSec;
-      const numChannels = 2;
-      const bytesPerSample = 2;
-      const dataSize = numSamples * numChannels * bytesPerSample;
-      const buffer = new ArrayBuffer(44 + dataSize);
-      const view = new DataView(buffer);
+    // =========================================================================
+    // MODULO 1: MUSICA SINCRONIZZATA (canale e GainNode dedicati)
+    // =========================================================================
+    const MusicModule = (() => {
+      function createLocalLoopWavUrl() {
+        const sampleRate = 44100;
+        const durationSec = 8;
+        const numSamples = sampleRate * durationSec;
+        const numChannels = 2;
+        const bytesPerSample = 2;
+        const dataSize = numSamples * numChannels * bytesPerSample;
+        const buffer = new ArrayBuffer(44 + dataSize);
+        const view = new DataView(buffer);
 
-      const writeStr = (offset, str) => {
-        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
-      };
-      writeStr(0, 'RIFF');
-      view.setUint32(4, 36 + dataSize, true);
-      writeStr(8, 'WAVE');
-      writeStr(12, 'fmt ');
-      view.setUint32(16, 16, true);
-      view.setUint16(20, 1, true);
-      view.setUint16(22, numChannels, true);
-      view.setUint32(24, sampleRate, true);
-      view.setUint32(28, sampleRate * numChannels * bytesPerSample, true);
-      view.setUint16(32, numChannels * bytesPerSample, true);
-      view.setUint16(34, 16, true);
-      writeStr(36, 'data');
-      view.setUint32(40, dataSize, true);
+        const writeStr = (offset, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+        };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataSize, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, numChannels, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * numChannels * bytesPerSample, true);
+        view.setUint16(32, numChannels * bytesPerSample, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, dataSize, true);
 
-      const chords = [
-        [220.0, 261.63, 329.63],
-        [174.61, 220.0, 261.63],
-        [130.81, 196.0, 261.63],
-        [196.0, 246.94, 293.66]
-      ];
+        const chords = [
+          [220.0, 261.63, 329.63],
+          [174.61, 220.0, 261.63],
+          [130.81, 196.0, 261.63],
+          [196.0, 246.94, 293.66]
+        ];
 
-      let offset = 44;
-      for (let i = 0; i < numSamples; i++) {
-        const t = i / sampleRate;
-        const beat = (t * 2) % 1;
-        const chord = chords[Math.floor(t / 2) % chords.length];
-        const kick = Math.exp(-beat * 14) * Math.sin(2 * Math.PI * (52 + 70 * Math.exp(-beat * 28)) * beat) * 0.45;
-        let pad = 0;
-        for (const f of chord) pad += Math.sin(2 * Math.PI * f * t) * 0.11;
-        const env = 0.7 + 0.3 * Math.sin(2 * Math.PI * 2 * t);
-        const l = Math.max(-1, Math.min(1, kick + pad * env));
-        const r = Math.max(-1, Math.min(1, kick + pad * (1.7 - env)));
-        view.setInt16(offset, l * 32767, true);
-        view.setInt16(offset + 2, r * 32767, true);
-        offset += 4;
+        let offset = 44;
+        for (let i = 0; i < numSamples; i++) {
+          const t = i / sampleRate;
+          const beat = (t * 2) % 1;
+          const chord = chords[Math.floor(t / 2) % chords.length];
+          const kick = Math.exp(-beat * 14) * Math.sin(2 * Math.PI * (52 + 70 * Math.exp(-beat * 28)) * beat) * 0.45;
+          let pad = 0;
+          for (const f of chord) pad += Math.sin(2 * Math.PI * f * t) * 0.11;
+          const env = 0.7 + 0.3 * Math.sin(2 * Math.PI * 2 * t);
+          const l = Math.max(-1, Math.min(1, kick + pad * env));
+          const r = Math.max(-1, Math.min(1, kick + pad * (1.7 - env)));
+          view.setInt16(offset, l * 32767, true);
+          view.setInt16(offset + 2, r * 32767, true);
+          offset += 4;
+        }
+        return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
       }
-      return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
-    }
 
-    const TRACK_URL = createLocalLoopWavUrl();
-    const FULL_GAIN = 1.0;
-    let duckedGain = 0.15;
-    const VOICE_HOLD_MS = 50;
-    const VOICE_RELEASE_MS = 220;
+      const FULL_GAIN = 1.0;
+      let duckedGain = 0.15;
+      let isDucked = false;
 
-    // 'music' = mai microfono su questo dispositivo; 'voice' = microfono/walkie-talkie
-    let deviceMode = 'music';
+      const audioEl = new Audio(createLocalLoopWavUrl());
+      audioEl.loop = true;
+      audioEl.preload = 'auto';
+      audioEl.playsInline = true;
 
-    const audioEl = new Audio(TRACK_URL);
-    audioEl.loop = true;
-    audioEl.preload = 'auto';
-    audioEl.playsInline = true;
+      let ctx = null;
+      let gainNode = null;
 
-    let musicCtx = null;
-    let musicSourceNode = null;
-    let musicGainNode = null;
+      function ensureGraph() {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!ctx) {
+          ctx = new Ctx();
+          const source = ctx.createMediaElementSource(audioEl);
+          gainNode = ctx.createGain();
+          gainNode.gain.value = isDucked ? duckedGain : FULL_GAIN;
+          source.connect(gainNode);
+          gainNode.connect(ctx.destination);
+        }
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+      }
 
-    let micCtx = null;
-    let analyser = null;
-    let timeData = null;
-    let rafId = null;
-    let monitorStream = null;
+      function setStatus(text) {
+        document.getElementById('musicStatus').textContent = text;
+      }
 
+      function applyDucking(duckActive) {
+        isDucked = Boolean(duckActive);
+        const target = isDucked ? duckedGain : FULL_GAIN;
+        if (gainNode && ctx) {
+          if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+          const now = ctx.currentTime;
+          gainNode.gain.cancelScheduledValues(now);
+          gainNode.gain.setTargetAtTime(target, now, 0.025);
+        }
+        setStatus(`Gain musica: ${Math.round(target * 100)}%${isDucked ? ' · abbassato per voce' : ''}`);
+      }
+
+      function setDuckedLevelPercent(pct) {
+        duckedGain = Math.max(0, Math.min(1, Number(pct) / 100));
+        applyDucking(isDucked);
+      }
+
+      function getPosition() {
+        return audioEl.currentTime || 0;
+      }
+
+      async function executeSync({ action, trackPosition }) {
+        ensureGraph();
+        if (typeof trackPosition === 'number' && !Number.isNaN(trackPosition)) {
+          try { audioEl.currentTime = Math.max(0, trackPosition % 8); } catch (_) {}
+        }
+        if (action === 'PLAY') {
+          try { await audioEl.play(); } catch (_) {}
+        } else {
+          audioEl.pause();
+        }
+        applyDucking(isDucked);
+      }
+
+      function stop() {
+        try { audioEl.pause(); } catch (_) {}
+        applyDucking(false);
+      }
+
+      return {
+        ensureGraph,
+        applyDucking,
+        setDuckedLevelPercent,
+        getPosition,
+        executeSync,
+        stop
+      };
+    })();
+
+    // =========================================================================
+    // MODULO 2: COMUNICAZIONE / WALKIE-TALKIE (LiveKit + detector separato)
+    // =========================================================================
+    const VoiceModule = (() => {
+      const VOICE_HOLD_MS = 50;
+      const VOICE_RELEASE_MS = 220;
+
+      let lkRoom = null;
+      let micEnabled = false;
+      let micGateOpen = false;
+      let remoteSpeaking = false;
+      let voiceThresholdDb = -42;
+      let aboveSince = null;
+      let lastVoiceTime = 0;
+
+      let micCtx = null;
+      let analyser = null;
+      let timeData = null;
+      let rafId = null;
+      let monitorStream = null;
+      const remoteEls = new Map();
+      let onDuckChange = null;
+
+      function setStatus(text) {
+        document.getElementById('micStatus').textContent = text;
+      }
+
+      function rmsToDb(rms) {
+        if (!rms || rms <= 0.00001) return -60;
+        return Math.max(-60, Math.min(0, Math.round(20 * Math.log10(rms))));
+      }
+
+      function notifyDucking() {
+        const shouldDuck = micGateOpen || remoteSpeaking;
+        if (typeof onDuckChange === 'function') {
+          onDuckChange(shouldDuck);
+        }
+        return shouldDuck;
+      }
+
+      function getLocalMicTrack() {
+        if (!lkRoom || !lkRoom.localParticipant || !window.LivekitClient) return null;
+        const pubs = Array.from(lkRoom.localParticipant.audioTrackPublications.values());
+        const pub = pubs.find((p) => p.track && p.track.mediaStreamTrack);
+        return pub ? pub.track : null;
+      }
+
+      async function setGate(open) {
+        if (micGateOpen === open) return;
+        micGateOpen = open;
+        notifyDucking();
+
+        const lkTrack = getLocalMicTrack();
+        if (lkTrack) {
+          try {
+            if (open) await lkTrack.unmute();
+            else await lkTrack.mute();
+          } catch (_) {}
+        }
+      }
+
+      function stopDetectorOnly() {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        if (monitorStream) {
+          monitorStream.getTracks().forEach((t) => {
+            try {
+              t.enabled = false;
+              t.stop();
+            } catch (_) {}
+          });
+          monitorStream = null;
+        }
+        analyser = null;
+        timeData = null;
+        aboveSince = null;
+      }
+
+      function stopAllLocalMicTracks() {
+        if (lkRoom && lkRoom.localParticipant && window.LivekitClient) {
+          const pubs = Array.from(lkRoom.localParticipant.audioTrackPublications.values());
+          for (const pub of pubs) {
+            const isMic = !pub.source || pub.source === LivekitClient.Track.Source.Microphone;
+            if (!isMic) continue;
+            try {
+              if (pub.track && pub.track.mediaStreamTrack) {
+                pub.track.mediaStreamTrack.enabled = false;
+                pub.track.mediaStreamTrack.stop();
+              }
+            } catch (_) {}
+            try {
+              if (pub.track) {
+                lkRoom.localParticipant.unpublishTrack(pub.track, true);
+              }
+            } catch (_) {}
+          }
+        }
+      }
+
+      async function hardDisableMic() {
+        micEnabled = false;
+        stopDetectorOnly();
+        if (micCtx) {
+          try { await micCtx.close(); } catch (_) {}
+          micCtx = null;
+        }
+        micGateOpen = false;
+        notifyDucking();
+        stopAllLocalMicTracks();
+        if (lkRoom && lkRoom.localParticipant) {
+          try { await lkRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}
+        }
+        const btn = document.getElementById('micToggleBtn');
+        if (btn) {
+          btn.textContent = 'Attiva microfono';
+          btn.classList.remove('active');
+        }
+        setStatus('Microfono: spento');
+      }
+
+      async function startDetector() {
+        stopDetectorOnly();
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) {
+          setStatus('Web Audio non supportato');
+          return;
+        }
+
+        try {
+          if (!micCtx || micCtx.state === 'closed') micCtx = new Ctx();
+          if (micCtx.state === 'suspended') await micCtx.resume();
+
+          monitorStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+              channelCount: 1
+            },
+            video: false
+          });
+
+          const source = micCtx.createMediaStreamSource(monitorStream);
+          const bandpass = micCtx.createBiquadFilter();
+          bandpass.type = 'bandpass';
+          bandpass.frequency.value = 1100;
+          bandpass.Q.value = 0.8;
+
+          analyser = micCtx.createAnalyser();
+          analyser.fftSize = 256;
+          analyser.smoothingTimeConstant = 0.4;
+
+          source.connect(bandpass);
+          bandpass.connect(analyser);
+          timeData = new Uint8Array(analyser.fftSize);
+
+          let lastUiUpdate = 0;
+
+          const loop = (now) => {
+            if (!micEnabled || !analyser) return;
+            if (micCtx && micCtx.state === 'suspended') micCtx.resume().catch(() => {});
+
+            analyser.getByteTimeDomainData(timeData);
+            let sum = 0;
+            for (let i = 0; i < timeData.length; i++) {
+              const v = (timeData[i] - 128) / 128;
+              sum += v * v;
+            }
+            const db = rmsToDb(Math.sqrt(sum / timeData.length));
+
+            if (db >= voiceThresholdDb) {
+              if (aboveSince === null) aboveSince = now;
+              if (now - aboveSince >= VOICE_HOLD_MS) {
+                lastVoiceTime = now;
+                setGate(true);
+              }
+            } else {
+              aboveSince = null;
+              if (micGateOpen && (now - lastVoiceTime >= VOICE_RELEASE_MS)) {
+                setGate(false);
+              }
+            }
+
+            if (now - lastUiUpdate >= 60) {
+              lastUiUpdate = now;
+              const isDucked = notifyDucking();
+              const duckTag = isDucked ? ' · musica abbassata' : '';
+              setStatus(
+                micGateOpen
+                  ? `Microfono APERTO (parlando) · ${db} dB${duckTag}`
+                  : `Microfono in ascolto · ${db} dB (soglia ${voiceThresholdDb} dB)${duckTag}`
+              );
+            }
+
+            rafId = requestAnimationFrame(loop);
+          };
+
+          rafId = requestAnimationFrame(loop);
+        } catch (err) {
+          setStatus(`Errore misuratore mic: ${err.message || err}`);
+        }
+      }
+
+      async function connect(roomId, username) {
+        const res = await fetch(`${SERVER_URL}/get-livekit-token`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ roomId, username })
+        });
+        if (!res.ok) throw new Error('Token LiveKit non disponibile');
+        const cfg = await res.json();
+
+        if (lkRoom) {
+          try { await lkRoom.disconnect(); } catch (_) {}
+        }
+
+        lkRoom = new LivekitClient.Room({ adaptiveStream: true, dynacast: true });
+
+        lkRoom.on(LivekitClient.RoomEvent.TrackSubscribed, (track, pub, participant) => {
+          if (track.kind === LivekitClient.Track.Kind.Audio) {
+            const key = (pub && pub.trackSid) || (participant && participant.sid) || String(Date.now());
+            const el = track.attach();
+            el.autoplay = true;
+            el.playsInline = true;
+            document.body.appendChild(el);
+            el.play().catch(() => {});
+            remoteEls.set(key, { track, el });
+          }
+        });
+
+        lkRoom.on(LivekitClient.RoomEvent.TrackUnsubscribed, (track, pub, participant) => {
+          if (track.kind === LivekitClient.Track.Kind.Audio) {
+            const key = (pub && pub.trackSid) || (participant && participant.sid);
+            const item = key ? remoteEls.get(key) : null;
+            if (item) {
+              try {
+                track.detach(item.el);
+                if (item.el.parentNode) item.el.parentNode.removeChild(item.el);
+              } catch (_) {}
+              remoteEls.delete(key);
+            }
+          }
+        });
+
+        lkRoom.on(LivekitClient.RoomEvent.ActiveSpeakersChanged, (speakers) => {
+          remoteSpeaking = speakers.some(
+            (s) => s.identity !== lkRoom.localParticipant.identity && s.audioLevel > 0.05
+          );
+          notifyDucking();
+        });
+
+        await lkRoom.connect(cfg.serverUrl, cfg.token);
+      }
+
+      async function toggleMic(roomId, username) {
+        if (micEnabled) {
+          await hardDisableMic();
+          return;
+        }
+        try {
+          if (!lkRoom || lkRoom.state !== LivekitClient.ConnectionState.Connected) {
+            await connect(roomId, username);
+          }
+          await hardDisableMic();
+          await lkRoom.localParticipant.setMicrophoneEnabled(true, {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1
+          });
+          const track = getLocalMicTrack();
+          if (track) await track.mute();
+
+          micEnabled = true;
+          const btn = document.getElementById('micToggleBtn');
+          btn.textContent = 'Disattiva microfono';
+          btn.classList.add('active');
+          setStatus('Microfono pronto: parla per comunicare');
+          await startDetector();
+        } catch (err) {
+          await hardDisableMic();
+          setStatus(`Errore microfono: ${err.message || err}`);
+        }
+      }
+
+      function setThresholdDb(db) {
+        voiceThresholdDb = Number(db);
+      }
+
+      async function disconnect() {
+        await hardDisableMic();
+        for (const [, item] of remoteEls.entries()) {
+          try {
+            item.track.detach(item.el);
+            if (item.el.parentNode) item.el.parentNode.removeChild(item.el);
+          } catch (_) {}
+        }
+        remoteEls.clear();
+        if (lkRoom) {
+          try { await lkRoom.disconnect(); } catch (_) {}
+          lkRoom = null;
+        }
+      }
+
+      return {
+        setDuckingCallback: (fn) => { onDuckChange = fn; },
+        connect,
+        toggleMic,
+        hardDisableMic,
+        setThresholdDb,
+        disconnect
+      };
+    })();
+
+    // =========================================================================
+    // COORDINATORE UNIFICATO (collega Musica + Comunicazione senza interferenze)
+    // =========================================================================
     let socket = null;
-    let lkRoom = null;
     let roomId = '';
     let username = '';
     let clockOffset = 0;
     let syncTimer = null;
 
-    let micEnabled = false;
-    let micGateOpen = false;
-    let voiceThresholdDb = -42;
-    let aboveSince = null;
-    let lastVoiceTime = 0;
-    let remoteSpeaking = false;
-    let isDucked = false;
-    const remoteEls = new Map();
-
-    function selectMode(mode) {
-      deviceMode = mode;
-      const mBtn = document.getElementById('modeMusicBtn');
-      const vBtn = document.getElementById('modeVoiceBtn');
-      const hint = document.getElementById('modeHint');
-
-      if (mode === 'music') {
-        mBtn.classList.add('selected');
-        vBtn.classList.remove('selected');
-        hint.innerHTML = '<strong>Solo Musica HQ:</strong> non apre mai il microfono su questo telefono, così evita il profilo chiamata Bluetooth.';
-      } else {
-        vBtn.classList.add('selected');
-        mBtn.classList.remove('selected');
-        hint.innerHTML = '<strong>Walkie-Talkie / Voce:</strong> abilita il microfono alla voce per parlare con il gruppo.';
-      }
-    }
-
-    document.getElementById('modeMusicBtn').addEventListener('click', () => selectMode('music'));
-    document.getElementById('modeVoiceBtn').addEventListener('click', () => selectMode('voice'));
-
-    function ensureMusicGraph() {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      if (!musicCtx) {
-        musicCtx = new Ctx();
-        musicSourceNode = musicCtx.createMediaElementSource(audioEl);
-        musicGainNode = musicCtx.createGain();
-        musicGainNode.gain.value = isDucked ? duckedGain : FULL_GAIN;
-        musicSourceNode.connect(musicGainNode);
-        musicGainNode.connect(musicCtx.destination);
-      }
-      if (musicCtx.state === 'suspended') {
-        musicCtx.resume().catch(() => {});
-      }
-    }
-
-    function rmsToDb(rms) {
-      if (!rms || rms <= 0.00001) return -60;
-      return Math.max(-60, Math.min(0, Math.round(20 * Math.log10(rms))));
-    }
-
-    function setMusicStatus(text) {
-      document.getElementById('musicStatus').textContent = text;
-    }
-
-    function setMicStatus(text) {
-      document.getElementById('micStatus').textContent = text;
-    }
-
-    function updateMusicDucking() {
-      const shouldDuck = micGateOpen || remoteSpeaking;
-      const target = shouldDuck ? duckedGain : FULL_GAIN;
-      isDucked = shouldDuck;
-
-      if (musicGainNode && musicCtx) {
-        if (musicCtx.state === 'suspended') {
-          musicCtx.resume().catch(() => {});
-        }
-        const now = musicCtx.currentTime;
-        musicGainNode.gain.cancelScheduledValues(now);
-        musicGainNode.gain.setTargetAtTime(target, now, 0.025);
-      }
-
-      setMusicStatus(`Gain musica: ${Math.round(target * 100)}%${shouldDuck ? ' · abbassato' : ''}`);
-    }
-
-    function getLocalMicTrack() {
-      if (!lkRoom || !lkRoom.localParticipant || !window.LivekitClient) return null;
-      const pubs = Array.from(lkRoom.localParticipant.audioTrackPublications.values());
-      const pub = pubs.find((p) => p.track && p.track.mediaStreamTrack);
-      return pub ? pub.track : null;
-    }
-
-    async function setMicGate(open) {
-      if (micGateOpen === open) return;
-      micGateOpen = open;
-      updateMusicDucking();
-
-      const lkTrack = getLocalMicTrack();
-      if (lkTrack) {
-        try {
-          if (open) await lkTrack.unmute();
-          else await lkTrack.mute();
-        } catch (_) {}
-      }
-    }
-
-    function stopDetectorOnly() {
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-      }
-      if (monitorStream) {
-        monitorStream.getTracks().forEach((t) => {
-          try {
-            t.enabled = false;
-            t.stop();
-          } catch (_) {}
-        });
-        monitorStream = null;
-      }
-      analyser = null;
-      timeData = null;
-      aboveSince = null;
-    }
-
-    function stopAllLocalMicTracks() {
-      if (lkRoom && lkRoom.localParticipant && window.LivekitClient) {
-        const pubs = Array.from(lkRoom.localParticipant.audioTrackPublications.values());
-        for (const pub of pubs) {
-          const isMic = !pub.source || pub.source === LivekitClient.Track.Source.Microphone;
-          if (!isMic) continue;
-          try {
-            if (pub.track && pub.track.mediaStreamTrack) {
-              pub.track.mediaStreamTrack.enabled = false;
-              pub.track.mediaStreamTrack.stop();
-            }
-          } catch (_) {}
-          try {
-            if (pub.track) {
-              lkRoom.localParticipant.unpublishTrack(pub.track, true);
-            }
-          } catch (_) {}
-        }
-      }
-    }
-
-    async function hardDisableMicrophone() {
-      micEnabled = false;
-      stopDetectorOnly();
-      if (micCtx) {
-        try { await micCtx.close(); } catch (_) {}
-        micCtx = null;
-      }
-      micGateOpen = false;
-      updateMusicDucking();
-      stopAllLocalMicTracks();
-      if (lkRoom && lkRoom.localParticipant) {
-        try { await lkRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}
-      }
-      const btn = document.getElementById('micToggleBtn');
-      if (btn) {
-        btn.textContent = 'Attiva microfono';
-        btn.classList.remove('active');
-      }
-      setMicStatus('Microfono: spento');
-    }
-
-    async function startVoiceDetector() {
-      if (deviceMode !== 'voice') return;
-      stopDetectorOnly();
-
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) {
-        setMicStatus('Web Audio non supportato');
-        return;
-      }
-
-      try {
-        if (!micCtx || micCtx.state === 'closed') {
-          micCtx = new Ctx();
-        }
-        if (micCtx.state === 'suspended') {
-          await micCtx.resume();
-        }
-
-        monitorStream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-            channelCount: 1
-          },
-          video: false
-        });
-
-        const source = micCtx.createMediaStreamSource(monitorStream);
-        const bandpass = micCtx.createBiquadFilter();
-        bandpass.type = 'bandpass';
-        bandpass.frequency.value = 1100;
-        bandpass.Q.value = 0.8;
-
-        analyser = micCtx.createAnalyser();
-        analyser.fftSize = 256;
-        analyser.smoothingTimeConstant = 0.4;
-
-        source.connect(bandpass);
-        bandpass.connect(analyser);
-        timeData = new Uint8Array(analyser.fftSize);
-
-        let lastUiUpdate = 0;
-
-        const loop = (now) => {
-          if (!micEnabled || !analyser) return;
-
-          if (micCtx && micCtx.state === 'suspended') {
-            micCtx.resume().catch(() => {});
-          }
-          if (musicCtx && musicCtx.state === 'suspended') {
-            musicCtx.resume().catch(() => {});
-          }
-
-          analyser.getByteTimeDomainData(timeData);
-          let sum = 0;
-          for (let i = 0; i < timeData.length; i++) {
-            const v = (timeData[i] - 128) / 128;
-            sum += v * v;
-          }
-          const db = rmsToDb(Math.sqrt(sum / timeData.length));
-
-          if (db >= voiceThresholdDb) {
-            if (aboveSince === null) aboveSince = now;
-            if (now - aboveSince >= VOICE_HOLD_MS) {
-              lastVoiceTime = now;
-              setMicGate(true);
-            }
-          } else {
-            aboveSince = null;
-            if (micGateOpen && (now - lastVoiceTime >= VOICE_RELEASE_MS)) {
-              setMicGate(false);
-            }
-          }
-
-          if (now - lastUiUpdate >= 60) {
-            lastUiUpdate = now;
-            const duckTag = isDucked ? ' · musica abbassata' : '';
-            setMicStatus(
-              micGateOpen
-                ? `Microfono APERTO (parlando) · ${db} dB${duckTag}`
-                : `Microfono in ascolto · ${db} dB (soglia ${voiceThresholdDb} dB)${duckTag}`
-            );
-          }
-
-          rafId = requestAnimationFrame(loop);
-        };
-
-        rafId = requestAnimationFrame(loop);
-      } catch (err) {
-        setMicStatus(`Errore misuratore mic: ${err.message || err}`);
-      }
-    }
-
-    async function connectLiveKit() {
-      const res = await fetch(`${SERVER_URL}/get-livekit-token`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ roomId, username })
-      });
-      if (!res.ok) throw new Error('Token LiveKit non disponibile');
-      const cfg = await res.json();
-
-      if (lkRoom) {
-        try { await lkRoom.disconnect(); } catch (_) {}
-      }
-
-      lkRoom = new LivekitClient.Room({ adaptiveStream: true, dynacast: true });
-
-      lkRoom.on(LivekitClient.RoomEvent.TrackSubscribed, (track, pub, participant) => {
-        if (track.kind === LivekitClient.Track.Kind.Audio) {
-          const key = (pub && pub.trackSid) || (participant && participant.sid) || String(Date.now());
-          const el = track.attach();
-          el.autoplay = true;
-          el.playsInline = true;
-          document.body.appendChild(el);
-          el.play().catch(() => {});
-          remoteEls.set(key, { track, el });
-        }
-      });
-
-      lkRoom.on(LivekitClient.RoomEvent.TrackUnsubscribed, (track, pub, participant) => {
-        if (track.kind === LivekitClient.Track.Kind.Audio) {
-          const key = (pub && pub.trackSid) || (participant && participant.sid);
-          const item = key ? remoteEls.get(key) : null;
-          if (item) {
-            try {
-              track.detach(item.el);
-              if (item.el.parentNode) item.el.parentNode.removeChild(item.el);
-            } catch (_) {}
-            remoteEls.delete(key);
-          }
-        }
-      });
-
-      lkRoom.on(LivekitClient.RoomEvent.ActiveSpeakersChanged, (speakers) => {
-        remoteSpeaking = speakers.some(
-          (s) => s.identity !== lkRoom.localParticipant.identity && s.audioLevel > 0.05
-        );
-        updateMusicDucking();
-      });
-
-      await lkRoom.connect(cfg.serverUrl, cfg.token);
-    }
+    VoiceModule.setDuckingCallback((shouldDuck) => {
+      MusicModule.applyDucking(shouldDuck);
+    });
 
     document.getElementById('duckSlider').addEventListener('input', (e) => {
       const pct = Number(e.target.value);
-      duckedGain = pct / 100;
       document.getElementById('duckLabel').textContent = `${pct}%`;
-      updateMusicDucking();
+      MusicModule.setDuckedLevelPercent(pct);
     });
 
     document.getElementById('thresholdSlider').addEventListener('input', (e) => {
-      voiceThresholdDb = Number(e.target.value);
-      document.getElementById('thresholdLabel').textContent = `${voiceThresholdDb} dB`;
+      const db = Number(e.target.value);
+      document.getElementById('thresholdLabel').textContent = `${db} dB`;
+      VoiceModule.setThresholdDb(db);
     });
 
     document.getElementById('playBtn').addEventListener('click', () => {
-      ensureMusicGraph();
+      MusicModule.ensureGraph();
       if (!socket || !socket.connected) return;
       socket.emit('playback_command', {
         roomId,
         action: 'PLAY',
         trackUrl: 'LOCAL_SYNC_BEAT',
-        trackPosition: audioEl.currentTime || 0
+        trackPosition: MusicModule.getPosition()
       });
     });
 
@@ -574,44 +632,13 @@
         roomId,
         action: 'PAUSE',
         trackUrl: 'LOCAL_SYNC_BEAT',
-        trackPosition: audioEl.currentTime || 0
+        trackPosition: MusicModule.getPosition()
       });
     });
 
     document.getElementById('micToggleBtn').addEventListener('click', async () => {
-      if (deviceMode !== 'voice') {
-        setMicStatus('Modalità Solo Musica HQ: microfono bloccato per preservare la qualità audio.');
-        return;
-      }
-      ensureMusicGraph();
-      if (micEnabled) {
-        await hardDisableMicrophone();
-        return;
-      }
-      try {
-        if (!lkRoom || lkRoom.state !== LivekitClient.ConnectionState.Connected) {
-          await connectLiveKit();
-        }
-        await hardDisableMicrophone();
-        await lkRoom.localParticipant.setMicrophoneEnabled(true, {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-          channelCount: 1
-        });
-        const track = getLocalMicTrack();
-        if (track) await track.mute();
-
-        micEnabled = true;
-        const btn = document.getElementById('micToggleBtn');
-        btn.textContent = 'Disattiva microfono';
-        btn.classList.add('active');
-        setMicStatus('Microfono pronto: parla per abbassare la musica');
-        await startVoiceDetector();
-      } catch (err) {
-        await hardDisableMicrophone();
-        setMicStatus(`Errore microfono: ${err.message || err}`);
-      }
+      MusicModule.ensureGraph();
+      await VoiceModule.toggleMic(roomId, username);
     });
 
     document.getElementById('joinBtn').addEventListener('click', async () => {
@@ -619,21 +646,10 @@
       roomId = (document.getElementById('roomCode').value || '').trim().toUpperCase();
       if (!roomId) return alert('Inserisci un codice stanza');
 
-      ensureMusicGraph();
+      MusicModule.ensureGraph();
       document.getElementById('lobby').style.display = 'none';
       document.getElementById('roomView').style.display = 'block';
       document.getElementById('roomInfo').textContent = `Stanza: ${roomId} (${username})`;
-
-      const badge = document.getElementById('modeBadge');
-      const voiceCard = document.getElementById('voiceCard');
-      if (deviceMode === 'music') {
-        badge.textContent = 'MODALITÀ: SOLO MUSICA HQ';
-        voiceCard.style.display = 'none';
-        await hardDisableMicrophone();
-      } else {
-        badge.textContent = 'MODALITÀ: WALKIE-TALKIE / VOCE';
-        voiceCard.style.display = 'block';
-      }
 
       socket = io(SERVER_URL);
       socket.on('connect', () => {
@@ -654,44 +670,30 @@
       });
 
       socket.on('sync_playback', ({ action, trackPosition, executeAtServerTime }) => {
-        ensureMusicGraph();
         if (syncTimer) clearTimeout(syncTimer);
         const nowServer = Date.now() + clockOffset;
         const delay = Math.max(0, Math.min(1500, (executeAtServerTime || nowServer) - nowServer));
 
         syncTimer = setTimeout(async () => {
-          if (typeof trackPosition === 'number' && !Number.isNaN(trackPosition)) {
-            try { audioEl.currentTime = Math.max(0, trackPosition % 8); } catch (_) {}
-          }
-          if (action === 'PLAY') {
-            try { await audioEl.play(); } catch (_) {}
-          } else {
-            audioEl.pause();
-          }
-          updateMusicDucking();
+          await MusicModule.executeSync({ action, trackPosition });
         }, delay);
       });
 
       try {
-        await connectLiveKit();
+        await VoiceModule.connect(roomId, username);
       } catch (err) {
-        setMicStatus(`Voce non connessa: ${err.message || err}`);
+        document.getElementById('micStatus').textContent = `Voce non connessa: ${err.message || err}`;
       }
     });
 
     document.getElementById('leaveBtn').addEventListener('click', async () => {
       if (syncTimer) clearTimeout(syncTimer);
-      await hardDisableMicrophone();
-      try { audioEl.pause(); } catch (_) {}
-      for (const [, item] of remoteEls.entries()) {
-        try {
-          item.track.detach(item.el);
-          if (item.el.parentNode) item.el.parentNode.removeChild(item.el);
-        } catch (_) {}
+      MusicModule.stop();
+      await VoiceModule.disconnect();
+      if (socket) {
+        try { socket.disconnect(); } catch (_) {}
+        socket = null;
       }
-      remoteEls.clear();
-      if (lkRoom) { try { await lkRoom.disconnect(); } catch (_) {} lkRoom = null; }
-      if (socket) { try { socket.disconnect(); } catch (_) {} socket = null; }
       document.getElementById('roomView').style.display = 'none';
       document.getElementById('lobby').style.display = 'block';
     });
