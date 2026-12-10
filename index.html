@@ -396,12 +396,12 @@
       text-overflow: ellipsis;
     }
 
-    button.mic-on,
+    button.ptt-live,
     button.mode-on {
       background: var(--pill-bg-active);
       color: var(--pink-soft);
       border-color: var(--pink-soft);
-      box-shadow: none;
+      box-shadow: 0 0 0 2px rgba(244, 194, 210, 0.16);
     }
 
     .mix-header {
@@ -779,29 +779,25 @@
       font-weight: 700;
     }
 
-    .mic-gate-box {
+    .walkie-box {
       margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 12px;
+      padding: 12px;
+      border-radius: 14px;
       background: var(--surface-2);
       border: 1px solid var(--border-hairline);
     }
 
-    .mic-gate-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12px;
-      color: var(--text-secondary);
-    }
-
-    .mic-gate-value {
-      color: var(--pink-soft);
-      font-weight: 700;
+    button.ptt-main-btn {
+      margin-top: 0;
+      padding: 16px;
+      font-size: 15px;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
     }
 
     .mic-subhint {
-      margin-top: 6px;
+      margin-top: 8px;
       font-size: 11px;
       color: var(--text-dim);
       line-height: 1.35;
@@ -880,11 +876,11 @@
         </div>
 
         <div class="action-pills-row">
-          <button id="duckPillBtn" type="button" class="action-pill is-active" title="Qualità musicale non alterata">
+          <button id="duckPillBtn" type="button" class="action-pill is-active" title="Microfono spento durante l'ascolto">
             <svg class="pill-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>
             </svg>
-            <span id="duckStatus">Audio originale</span>
+            <span id="duckStatus">Mic off in ascolto</span>
           </button>
 
           <button id="localPlayPauseBtn" type="button" class="action-pill">
@@ -898,7 +894,7 @@
             <svg class="pill-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/>
             </svg>
-            <span>Microfono</span>
+            <span>Walkie-Talkie</span>
           </button>
         </div>
 
@@ -957,21 +953,20 @@
       </div>
 
       <div id="micSectionCard" class="card">
-        <h3 class="card-title">Microfono con parola "Ehi"</h3>
-        <div id="micLevelText" class="mic-level">Microfono spento</div>
+        <h3 class="card-title">Walkie-Talkie (attivo solo quando parli)</h3>
+        <div id="micLevelText" class="mic-level">Microfono spento — ascolto audio libero</div>
 
-        <div class="mic-gate-box">
-          <div class="mic-gate-header">
-            <span>Parola d'ordine</span>
-            <span id="micWakeStatus" class="mic-gate-value">"Ehi"</span>
-          </div>
+        <div class="walkie-box">
+          <button id="pttBtn" type="button" class="ptt-main-btn">
+            Tieni premuto per parlare
+          </button>
+          <button id="pttToggleBtn" type="button" class="secondary">
+            Oppure tocca per aprire / chiudere
+          </button>
           <div class="mic-subhint">
-            Di' <strong>"Ehi"</strong> per iniziare a parlare: quando finisci di parlare si chiude da solo e torna in attesa di "Ehi".
+            Il microfono viene acceso solo mentre comunichi e spento subito appena rilasci o chiudi.
           </div>
-          <button id="manualTalkBtn" type="button" class="secondary">Parla ora / Chiudi</button>
         </div>
-
-        <button id="micBtn" class="secondary">Attiva microfono</button>
       </div>
     </div>
   </div>
@@ -1106,15 +1101,13 @@
       }
     ];
 
-    // Qualità audio sempre al 100% originale senza alcuna manipolazione
     const BASE_VOL = 1.0;
-    const END_OF_SPEECH_SILENCE_MS = 1100;
     const MIN_BEAT_THEME_GAP_MS = 380;
 
     let socket = null;
     let lkRoom = null;
-    let micArmed = false;        // Microfono abilitato in attesa di "Ehi"
-    let isSpeakingLive = false;  // Vero solo dopo "Ehi" (o tasto manuale), finché non finisci di parlare
+    let pttActive = false;
+    let pttBusy = false;
 
     let shuffleEnabled = false;
     let repeatTrackEnabled = false;
@@ -1128,17 +1121,13 @@
     let pendingSyncTimer = null;
     let isCubeAnimating = false;
 
-    let speechRecognition = null;
-    let recognitionShouldRun = false;
-    let endSpeechTimer = null;
-
     let colorThemeIndex = 0;
     let lastThemeShiftTime = 0;
     let rhythmBeatTimer = null;
 
     const remoteAudioElements = new Map();
 
-    // Elemento audio musicale puro, senza filtri o nodi aggiuntivi
+    // Elemento audio sincronizzato: nessuna modifica al volume o ai filtri
     const audioEl = new Audio();
     audioEl.playsInline = true;
     audioEl.preload = 'auto';
@@ -1320,6 +1309,28 @@
       el.classList.toggle('is-transmitting', isTransmitting);
     }
 
+    function updatePttUI() {
+      const pttBtn = document.getElementById('pttBtn');
+      const toggleBtn = document.getElementById('pttToggleBtn');
+      const pill = document.getElementById('jumpMicBtn');
+      const statusPill = document.getElementById('duckStatus');
+
+      if (pttBtn) {
+        pttBtn.textContent = pttActive ? 'Sto parlando... (rilascia per chiudere)' : 'Tieni premuto per parlare';
+        pttBtn.classList.toggle('ptt-live', pttActive);
+      }
+      if (toggleBtn) {
+        toggleBtn.textContent = pttActive ? 'Chiudi microfono ora' : 'Oppure tocca per aprire / chiudere';
+        toggleBtn.classList.toggle('ptt-live', pttActive);
+      }
+      if (pill) {
+        pill.classList.toggle('is-active', pttActive);
+      }
+      if (statusPill) {
+        statusPill.textContent = pttActive ? 'Mic ON (parlando)' : 'Mic off in ascolto';
+      }
+    }
+
     function preloadAudioSource(url) {
       if (!url) return;
       if (audioEl.src !== url) {
@@ -1425,170 +1436,6 @@
       return (currentTrackIndex + direction + MIX_TRACKS.length) % MIX_TRACKS.length;
     }
 
-    function updateMicUI() {
-      const btn = document.getElementById('micBtn');
-      const pill = document.getElementById('jumpMicBtn');
-      const wakeStatus = document.getElementById('micWakeStatus');
-      const manualBtn = document.getElementById('manualTalkBtn');
-
-      if (btn) {
-        btn.textContent = micArmed ? 'Spegni microfono' : 'Attiva microfono';
-        btn.classList.toggle('mic-on', micArmed);
-        btn.classList.toggle('secondary', !micArmed);
-      }
-      if (pill) {
-        pill.classList.toggle('is-active', micArmed && isSpeakingLive);
-      }
-      if (wakeStatus) {
-        if (!micArmed) {
-          wakeStatus.textContent = '"Ehi"';
-        } else if (isSpeakingLive) {
-          wakeStatus.textContent = 'IN ONDA';
-        } else {
-          wakeStatus.textContent = 'In ascolto di "Ehi"';
-        }
-      }
-      if (manualBtn) {
-        manualBtn.textContent = isSpeakingLive ? 'Ho finito di parlare (chiudi)' : 'Parla ora (senza dire "Ehi")';
-        manualBtn.classList.toggle('mic-on', isSpeakingLive);
-      }
-    }
-
-    function getLocalMicPublication() {
-      if (!lkRoom || !lkRoom.localParticipant || !window.LivekitClient) return null;
-      const pubs = Array.from(lkRoom.localParticipant.audioTrackPublications.values());
-      return pubs.find((p) => !p.source || p.source === LivekitClient.Track.Source.Microphone) || pubs[0] || null;
-    }
-
-    function clearEndSpeechTimer() {
-      if (endSpeechTimer) {
-        clearTimeout(endSpeechTimer);
-        endSpeechTimer = null;
-      }
-    }
-
-    function scheduleEndOfSpeechClose() {
-      clearEndSpeechTimer();
-      endSpeechTimer = setTimeout(() => {
-        endSpeechTimer = null;
-        if (micArmed && isSpeakingLive) {
-          setLiveSpeaking(false, 'Fine frase: microfono chiuso. Di\' "Ehi" per parlare');
-        }
-      }, END_OF_SPEECH_SILENCE_MS);
-    }
-
-    async function setLiveSpeaking(speaking, customMsg = null) {
-      if (!micArmed && speaking) return;
-      isSpeakingLive = Boolean(speaking);
-      updateMicUI();
-
-      const pub = getLocalMicPublication();
-      if (pub && pub.track) {
-        try {
-          if (isSpeakingLive) {
-            await pub.track.unmute();
-          } else {
-            await pub.track.mute();
-          }
-        } catch (_) {}
-      }
-
-      if (customMsg) {
-        setMicStatusMessage(customMsg, false, isSpeakingLive);
-      } else if (!micArmed) {
-        setMicStatusMessage('Microfono spento', false, false);
-      } else if (isSpeakingLive) {
-        setMicStatusMessage('Stai parlando... (si chiude quando finisci)', false, true);
-      } else {
-        setMicStatusMessage('In attesa di "Ehi"...', false, false);
-      }
-    }
-
-    function containsWakeWordEhi(transcript) {
-      if (!transcript) return false;
-      const normalized = transcript.toLowerCase().trim();
-      return /(^|[\s,.!?'"“”‘’])(ehi|ei|hey)([\s,.!?'"“”‘’]|$)/i.test(normalized);
-    }
-
-    function startSpeechWakeWordListener() {
-      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRec) {
-        setMicStatusMessage(
-          'Attivo: usa "Parla ora" per aprire e chiudere la voce su questo browser',
-          false,
-          false
-        );
-        return;
-      }
-
-      recognitionShouldRun = true;
-
-      if (!speechRecognition) {
-        speechRecognition = new SpeechRec();
-        speechRecognition.lang = 'it-IT';
-        speechRecognition.continuous = true;
-        speechRecognition.interimResults = true;
-
-        speechRecognition.onresult = (event) => {
-          if (!micArmed) return;
-
-          let latestText = '';
-          let isFinalChunk = false;
-
-          for (let i = event.resultIndex; i < event.results.length; i++) {
-            const res = event.results[i];
-            latestText += ' ' + (res[0]?.transcript || '');
-            if (res.isFinal) isFinalChunk = true;
-          }
-
-          const cleanText = latestText.trim();
-          if (!cleanText) return;
-
-          if (!isSpeakingLive && containsWakeWordEhi(cleanText)) {
-            setLiveSpeaking(true, 'Parola "Ehi" rilevata: stai parlando');
-            scheduleEndOfSpeechClose();
-            return;
-          }
-
-          if (isSpeakingLive) {
-            // L'utente sta continuando a parlare: resetta il timer di fine frase
-            scheduleEndOfSpeechClose();
-            if (isFinalChunk) {
-              clearEndSpeechTimer();
-              setLiveSpeaking(false, 'Hai finito di parlare. Di\' "Ehi" per riprendere');
-            }
-          }
-        };
-
-        speechRecognition.onerror = () => {
-          // Non blocca il flusso se un ciclo di riconoscimento si interrompe
-        };
-
-        speechRecognition.onend = () => {
-          if (recognitionShouldRun && micArmed) {
-            try {
-              speechRecognition.start();
-            } catch (_) {}
-          }
-        };
-      }
-
-      try {
-        speechRecognition.start();
-      } catch (_) {}
-    }
-
-    function stopSpeechWakeWordListener() {
-      recognitionShouldRun = false;
-      clearEndSpeechTimer();
-      if (speechRecognition) {
-        try {
-          speechRecognition.onend = null;
-          speechRecognition.stop();
-        } catch (_) {}
-      }
-    }
-
     async function safePlayAudio(url, positionSec = null) {
       const targetUrl = url || audioEl.src || DEFAULT_TRACK;
       if (audioEl.src !== targetUrl) {
@@ -1628,11 +1475,10 @@
       }
     }
 
-    async function stopAndUnpublishLocalMic() {
-      stopSpeechWakeWordListener();
-      isSpeakingLive = false;
-      micArmed = false;
-      updateMicUI();
+    // Spegne e rimuove completamente la traccia microfono quando non stai parlando
+    async function releaseMicrophoneCompletely() {
+      pttActive = false;
+      updatePttUI();
 
       if (lkRoom && lkRoom.localParticipant && window.LivekitClient) {
         const pubs = Array.from(lkRoom.localParticipant.audioTrackPublications.values());
@@ -1658,7 +1504,38 @@
         } catch (_) {}
       }
 
-      setMicStatusMessage('Microfono spento', false, false);
+      setMicStatusMessage('Microfono spento — ascolto audio libero', false, false);
+    }
+
+    // Accende il microfono solo nel momento esatto in cui comunichi
+    async function engageMicrophoneForSpeech() {
+      if (pttActive || pttBusy) return;
+      pttBusy = true;
+      try {
+        setMicStatusMessage('Apertura microfono...', false, true);
+        const connected = await ensureLiveKitConnected();
+        if (!connected || !lkRoom) {
+          throw new Error('Stanza vocale non connessa');
+        }
+
+        await releaseMicrophoneCompletely();
+        await lkRoom.localParticipant.setMicrophoneEnabled(true, {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: false,
+          channelCount: 1
+        });
+
+        pttActive = true;
+        updatePttUI();
+        setMicStatusMessage('In onda: stai comunicando con la stanza', false, true);
+      } catch (err) {
+        await releaseMicrophoneCompletely();
+        const reason = err && err.message ? err.message : 'Permesso microfono negato';
+        setMicStatusMessage(`Errore microfono: ${reason}`, true, false);
+      } finally {
+        pttBusy = false;
+      }
     }
 
     async function leaveRoomAndReset() {
@@ -1676,7 +1553,7 @@
 
       resetToDefaultPink();
       cleanupRemoteAudioElements();
-      await stopAndUnpublishLocalMic();
+      await releaseMicrophoneCompletely();
 
       if (lkRoom) {
         try { await lkRoom.disconnect(); } catch (_) {}
@@ -1698,7 +1575,7 @@
       updateModeButtonsUI();
       highlightActiveMixTrack();
       setNowPlayingMeta('Chill Lo-Fi Vibes', 'Artista', DEFAULT_COVER);
-      setMicStatusMessage('Microfono spento', false, false);
+      setMicStatusMessage('Microfono spento — ascolto audio libero', false, false);
       document.getElementById('usersList').textContent = 'In attesa...';
       document.getElementById('usersList').title = '';
       document.getElementById('headerRoomBar').style.display = 'none';
@@ -1762,24 +1639,16 @@
         }
       });
 
-      lkRoom.on(LivekitClient.RoomEvent.LocalTrackPublished, async (pub) => {
-        if (pub && pub.kind === LivekitClient.Track.Kind.Audio && micArmed) {
-          if (!isSpeakingLive && pub.track) {
-            try { await pub.track.mute(); } catch (_) {}
-          }
-        }
-      });
-
       lkRoom.on(LivekitClient.RoomEvent.Disconnected, () => {
-        stopSpeechWakeWordListener();
-        isSpeakingLive = false;
-        micArmed = false;
+        pttActive = false;
         cleanupRemoteAudioElements();
-        updateMicUI();
+        updatePttUI();
         setMicStatusMessage('Connessione vocale disconnessa', true, false);
       });
 
       await lkRoom.connect(data.serverUrl, data.token);
+      // Assicura che all'ingresso in stanza il microfono sia spento
+      try { await lkRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}
     }
 
     async function ensureLiveKitConnected() {
@@ -1976,7 +1845,7 @@
     initCubeSwipe();
     preloadAudioSource(DEFAULT_TRACK);
     updatePlayPauseIcon();
-    updateMicUI();
+    updatePttUI();
 
     document.getElementById('rhythmToggleBtn').addEventListener('click', () => {
       rhythmColorEnabled = !rhythmColorEnabled;
@@ -2115,57 +1984,29 @@
       }
     });
 
-    document.getElementById('manualTalkBtn').addEventListener('click', async () => {
-      if (!micArmed) {
-        document.getElementById('micBtn').click();
-        return;
-      }
-      if (!isSpeakingLive) {
-        await setLiveSpeaking(true, 'In onda... (tocca per chiudere o attendi fine frase)');
-        scheduleEndOfSpeechClose();
-      } else {
-        clearEndSpeechTimer();
-        await setLiveSpeaking(false, 'Chiuso. Di\' "Ehi" per parlare');
-      }
+    // Push-to-Talk: tieni premuto per parlare, rilascia per spegnere subito il microfono
+    const pttBtn = document.getElementById('pttBtn');
+    pttBtn.addEventListener('pointerdown', async (e) => {
+      e.preventDefault();
+      await engageMicrophoneForSpeech();
     });
 
-    document.getElementById('micBtn').addEventListener('click', async () => {
-      const nextState = !micArmed;
+    const stopPttOnRelease = async () => {
+      if (pttActive || pttBusy) {
+        await releaseMicrophoneCompletely();
+      }
+    };
 
-      try {
-        if (!nextState) {
-          await stopAndUnpublishLocalMic();
-          return;
-        }
+    pttBtn.addEventListener('pointerup', stopPttOnRelease);
+    pttBtn.addEventListener('pointercancel', stopPttOnRelease);
+    pttBtn.addEventListener('pointerleave', stopPttOnRelease);
 
-        setMicStatusMessage('Connessione vocale in corso...', false, false);
-        const connected = await ensureLiveKitConnected();
-        if (!connected || !lkRoom) {
-          throw new Error('Impossibile collegarsi alla stanza vocale');
-        }
-
-        await stopAndUnpublishLocalMic();
-        await lkRoom.localParticipant.setMicrophoneEnabled(true, {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: false,
-          channelCount: 1
-        });
-        micArmed = true;
-        isSpeakingLive = false;
-
-        const pub = getLocalMicPublication();
-        if (pub && pub.track) {
-          try { await pub.track.mute(); } catch (_) {}
-        }
-
-        updateMicUI();
-        setMicStatusMessage('In attesa di "Ehi"...', false, false);
-        startSpeechWakeWordListener();
-      } catch (err) {
-        await stopAndUnpublishLocalMic();
-        const reason = err && err.message ? err.message : 'Permesso microfono negato o non disponibile';
-        setMicStatusMessage(`Errore microfono: ${reason}`, true, false);
+    // Toggle rapido: tocca per aprire il microfono, tocca di nuovo per chiuderlo
+    document.getElementById('pttToggleBtn').addEventListener('click', async () => {
+      if (pttActive) {
+        await releaseMicrophoneCompletely();
+      } else {
+        await engageMicrophoneForSpeech();
       }
     });
 
