@@ -175,7 +175,6 @@
       const delta = targetVol - startVol;
       if (Math.abs(delta) < 0.01) {
         audioEl.volume = targetVol;
-        setMusicStatus(`Volume musica: ${Math.round(targetVol * 100)}%`);
         return;
       }
       let step = 0;
@@ -183,7 +182,6 @@
       volTimer = setInterval(() => {
         step++;
         audioEl.volume = Math.max(0, Math.min(1, startVol + (delta * step) / steps));
-        setMusicStatus(`Volume musica: ${Math.round(audioEl.volume * 100)}%`);
         if (step >= steps) {
           clearInterval(volTimer);
           volTimer = null;
@@ -193,9 +191,10 @@
 
     function updateMusicDucking() {
       const shouldDuck = micGateOpen || remoteSpeaking;
-      if (shouldDuck === isDucked) return;
       isDucked = shouldDuck;
-      rampMusicVolume(shouldDuck ? DUCKED_VOLUME : FULL_VOLUME);
+      const target = shouldDuck ? DUCKED_VOLUME : FULL_VOLUME;
+      rampMusicVolume(target);
+      setMusicStatus(`Volume musica: ${Math.round(target * 100)}%${shouldDuck ? ' (abbassato)' : ''}`);
     }
 
     function getLocalMicTrack() {
@@ -216,6 +215,25 @@
         } catch (_) {}
       }
       updateMusicDucking();
+    }
+
+    function stopDetectorOnly() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (monitorStream) {
+        monitorStream.getTracks().forEach((t) => {
+          try {
+            t.enabled = false;
+            t.stop();
+          } catch (_) {}
+        });
+        monitorStream = null;
+      }
+      analyser = null;
+      timeData = null;
+      aboveSince = null;
     }
 
     function stopAllLocalMicTracks() {
@@ -241,26 +259,11 @@
 
     async function hardDisableMicrophone() {
       micEnabled = false;
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-      }
-      if (monitorStream) {
-        monitorStream.getTracks().forEach((t) => {
-          try {
-            t.enabled = false;
-            t.stop();
-          } catch (_) {}
-        });
-        monitorStream = null;
-      }
+      stopDetectorOnly();
       if (audioCtx) {
         try { await audioCtx.close(); } catch (_) {}
         audioCtx = null;
       }
-      analyser = null;
-      timeData = null;
-      aboveSince = null;
       micGateOpen = false;
       updateMusicDucking();
       stopAllLocalMicTracks();
@@ -276,73 +279,94 @@
     }
 
     async function startVoiceDetector() {
-      const lkTrack = getLocalMicTrack();
-      if (!lkTrack || !lkTrack.mediaStreamTrack) return;
+      stopDetectorOnly();
 
       const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-
-      if (!audioCtx) {
-        audioCtx = new Ctx();
-      }
-      if (audioCtx.state === 'suspended') {
-        await audioCtx.resume().catch(() => {});
+      if (!Ctx) {
+        setMicStatus('Web Audio non supportato su questo browser');
+        return;
       }
 
-      const cloned = typeof lkTrack.mediaStreamTrack.clone === 'function'
-        ? lkTrack.mediaStreamTrack.clone()
-        : lkTrack.mediaStreamTrack;
-      monitorStream = new MediaStream([cloned]);
-
-      const source = audioCtx.createMediaStreamSource(monitorStream);
-      const bandpass = audioCtx.createBiquadFilter();
-      bandpass.type = 'bandpass';
-      bandpass.frequency.value = 1100;
-      bandpass.Q.value = 0.8;
-
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 512;
-      analyser.smoothingTimeConstant = 0.65;
-
-      source.connect(bandpass);
-      bandpass.connect(analyser);
-      timeData = new Uint8Array(analyser.fftSize);
-
-      const loop = () => {
-        if (!micEnabled || !analyser) return;
-        analyser.getByteTimeDomainData(timeData);
-
-        let sum = 0;
-        for (let i = 0; i < timeData.length; i++) {
-          const v = (timeData[i] - 128) / 128;
-          sum += v * v;
+      try {
+        if (!audioCtx || audioCtx.state === 'closed') {
+          audioCtx = new Ctx();
         }
-        const db = rmsToDb(Math.sqrt(sum / timeData.length));
-        const now = performance.now();
-
-        if (db >= voiceThresholdDb) {
-          if (aboveSince === null) aboveSince = now;
-          if (now - aboveSince >= VOICE_HOLD_MS) {
-            lastVoiceTime = now;
-            setMicGate(true);
-          }
-        } else {
-          aboveSince = null;
-          if (micGateOpen && (now - lastVoiceTime >= VOICE_RELEASE_MS)) {
-            setMicGate(false);
-          }
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
         }
 
-        setMicStatus(
-          micGateOpen
-            ? `Microfono APERTO (parlando) · ${db} dB`
-            : `Microfono in attesa · ${db} dB (soglia ${voiceThresholdDb} dB)`
-        );
+        // Stream dedicato al solo misuratore di livello per evitare problemi col clone LiveKit su iOS/Safari
+        monitorStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1
+          },
+          video: false
+        });
+
+        const source = audioCtx.createMediaStreamSource(monitorStream);
+        const bandpass = audioCtx.createBiquadFilter();
+        bandpass.type = 'bandpass';
+        bandpass.frequency.value = 1100;
+        bandpass.Q.value = 0.8;
+
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 512;
+        analyser.smoothingTimeConstant = 0.6;
+
+        source.connect(bandpass);
+        bandpass.connect(analyser);
+        timeData = new Uint8Array(analyser.fftSize);
+
+        let lastUiUpdate = 0;
+
+        const loop = (now) => {
+          if (!micEnabled || !analyser) return;
+
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+
+          analyser.getByteTimeDomainData(timeData);
+          let sum = 0;
+          for (let i = 0; i < timeData.length; i++) {
+            const v = (timeData[i] - 128) / 128;
+            sum += v * v;
+          }
+          const db = rmsToDb(Math.sqrt(sum / timeData.length));
+
+          if (db >= voiceThresholdDb) {
+            if (aboveSince === null) aboveSince = now;
+            if (now - aboveSince >= VOICE_HOLD_MS) {
+              lastVoiceTime = now;
+              setMicGate(true);
+            }
+          } else {
+            aboveSince = null;
+            if (micGateOpen && (now - lastVoiceTime >= VOICE_RELEASE_MS)) {
+              setMicGate(false);
+            }
+          }
+
+          if (now - lastUiUpdate >= 80) {
+            lastUiUpdate = now;
+            const duckTag = isDucked ? ' · musica abbassata' : '';
+            setMicStatus(
+              micGateOpen
+                ? `Microfono APERTO (parlando) · ${db} dB${duckTag}`
+                : `Microfono in ascolto · ${db} dB (soglia ${voiceThresholdDb} dB)${duckTag}`
+            );
+          }
+
+          rafId = requestAnimationFrame(loop);
+        };
 
         rafId = requestAnimationFrame(loop);
-      };
-
-      rafId = requestAnimationFrame(loop);
+      } catch (err) {
+        setMicStatus(`Errore misuratore mic: ${err.message || err}`);
+      }
     }
 
     async function connectLiveKit() {
