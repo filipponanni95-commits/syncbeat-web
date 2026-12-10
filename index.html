@@ -802,6 +802,13 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .mic-subhint {
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--text-dim);
+      line-height: 1.35;
+    }
+
     .sync-banner {
       margin-top: 10px;
       padding: 8px 12px;
@@ -875,11 +882,11 @@
         </div>
 
         <div class="action-pills-row">
-          <button id="duckPillBtn" type="button" class="action-pill" title="Stato attenuazione dolce per voce">
+          <button id="duckPillBtn" type="button" class="action-pill is-active" title="Qualità musicale non alterata">
             <svg class="pill-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>
             </svg>
-            <span id="duckStatus">Audio puro</span>
+            <span id="duckStatus">Qualità intatta</span>
           </button>
 
           <button id="localPlayPauseBtn" type="button" class="action-pill">
@@ -952,15 +959,18 @@
       </div>
 
       <div id="micSectionCard" class="card">
-        <h3 class="card-title">Microfono personale (filtro voce + dB)</h3>
+        <h3 class="card-title">Microfono (rilevazione voce selettiva)</h3>
         <div id="micLevelText" class="mic-level">Microfono spento (-60 dB)</div>
 
         <div class="mic-gate-box">
           <div class="mic-gate-header">
-            <span>Soglia attivazione voce</span>
-            <span id="micThresholdVal" class="mic-gate-value">-34 dB</span>
+            <span>Soglia minima voce</span>
+            <span id="micThresholdVal" class="mic-gate-value">-26 dB</span>
           </div>
-          <input id="micThresholdRange" type="range" min="-55" max="-15" step="1" value="-34" />
+          <input id="micThresholdRange" type="range" min="-50" max="-12" step="1" value="-26" />
+          <div class="mic-subhint">
+            Filtra 300–3000 Hz, richiede almeno +8 dB sopra il rumore di fondo e un parlato continuo (non colpi o toni fissi).
+          </div>
         </div>
 
         <button id="micBtn" class="secondary">Attiva microfono</button>
@@ -1098,20 +1108,23 @@
       }
     ];
 
-    // Qualità musicale intatta: volume pieno di default, attenuazione dolce e leggera solo se qualcuno parla
+    // Qualità musicale sempre al 100%: nessun ducking né modifica del volume audio
     const BASE_VOL = 1.0;
-    const DUCK_VOL = 0.45;
-    const REMOTE_VOICE_THRESHOLD = 0.06;
-    const VOICE_HOLD_MS = 110;
-    const GATE_HANGOVER_MS = 400;
-    const RELEASE_DELAY_MS = 320;
+
+    // Parametri di rilevazione vocale selettiva
+    const SNR_MARGIN_DB = 8;          // La voce deve superare il rumore di fondo di almeno 8 dB
+    const MIN_SPEECH_ZCR = 0.025;     // Esclude rimbombi molto gravi/lenti
+    const MAX_SPEECH_ZCR = 0.34;      // Esclude sibili/rumori ad altissima frequenza o toni puri
+    const VOICE_HOLD_MS = 160;        // Deve essere voce reale per almeno 160 ms prima di aprire
+    const GATE_HANGOVER_MS = 380;     // Resta aperto brevemente tra una parola e l'altra
     const MIN_BEAT_THEME_GAP_MS = 380;
 
     let socket = null;
     let lkRoom = null;
     let micEnabled = false;
     let micGateOpen = false;
-    let micThresholdDb = -34;
+    let micThresholdDb = -26;
+    let noiseFloorDb = -52;
     let lastGateOpenTime = 0;
 
     let shuffleEnabled = false;
@@ -1125,16 +1138,14 @@
     let isSeeking = false;
     let pendingSyncTimer = null;
     let isCubeAnimating = false;
-    let volumeRampTimer = null;
 
-    let localVoiceDetected = false;
-    let remoteSpeakerActive = false;
-    let aboveThresholdSince = null;
-    let releaseTimer = null;
-    let isDuckingActive = false;
+    let speechCandidateSince = null;
+    let lastDbSample = null;
+    let dbModulationScore = 0;
 
     let micAudioCtx = null;
-    let micVoiceFilter = null;
+    let micHighpass = null;
+    let micLowpass = null;
     let micAnalyser = null;
     let micDataArray = null;
     let micMeterRaf = null;
@@ -1147,7 +1158,7 @@
 
     const remoteAudioElements = new Map();
 
-    // Elemento audio puro: nessun MediaElementSource o filtro applicato alla traccia musicale
+    // Elemento audio puro e invariato
     const audioEl = new Audio();
     audioEl.playsInline = true;
     audioEl.preload = 'auto';
@@ -1162,6 +1173,19 @@
       if (!rms || rms <= 0.00001) return -60;
       const db = 20 * Math.log10(rms);
       return Math.max(-60, Math.min(0, Math.round(db)));
+    }
+
+    function computeZeroCrossingRate(samples) {
+      if (!samples || samples.length < 2) return 0;
+      let crossings = 0;
+      for (let i = 1; i < samples.length; i++) {
+        const prev = samples[i - 1] - 128;
+        const curr = samples[i] - 128;
+        if ((prev < 0 && curr >= 0) || (prev >= 0 && curr < 0)) {
+          crossings++;
+        }
+      }
+      return crossings / (samples.length - 1);
     }
 
     function applyColorTheme(idx) {
@@ -1498,7 +1522,7 @@
         preloadAudioSource(targetUrl);
       }
       syncMetaFromUrl(targetUrl);
-      audioEl.volume = isDuckingActive ? DUCK_VOL : BASE_VOL;
+      audioEl.volume = BASE_VOL;
 
       if (typeof positionSec === 'number' && !Number.isNaN(positionSec)) {
         await waitForMetadata(audioEl);
@@ -1568,18 +1592,7 @@
         clearTimeout(pendingSyncTimer);
         pendingSyncTimer = null;
       }
-      if (releaseTimer) {
-        clearTimeout(releaseTimer);
-        releaseTimer = null;
-      }
-      if (volumeRampTimer) {
-        clearInterval(volumeRampTimer);
-        volumeRampTimer = null;
-      }
-      localVoiceDetected = false;
-      remoteSpeakerActive = false;
       localSoloMode = false;
-      isDuckingActive = false;
       showAutoPlayNotice(false);
 
       try {
@@ -1616,8 +1629,6 @@
       document.getElementById('usersList').title = '';
       document.getElementById('headerRoomBar').style.display = 'none';
       updatePlayPauseIcon();
-      document.getElementById('duckStatus').textContent = 'Audio puro';
-      document.getElementById('duckPillBtn').classList.remove('is-active');
       document.getElementById('roomView').style.display = 'none';
       document.getElementById('lobby').style.display = 'block';
     }
@@ -1686,14 +1697,6 @@
         }
       });
 
-      lkRoom.on(LivekitClient.RoomEvent.ActiveSpeakersChanged, (speakers) => {
-        const remoteSpeaking = speakers.some(
-          (s) => s.identity !== lkRoom.localParticipant.identity && s.audioLevel > REMOTE_VOICE_THRESHOLD
-        );
-        remoteSpeakerActive = remoteSpeaking;
-        evaluateDuckingState();
-      });
-
       lkRoom.on(LivekitClient.RoomEvent.Disconnected, () => {
         micEnabled = false;
         micGateOpen = false;
@@ -1719,59 +1722,6 @@
       const m = Math.floor(sec / 60);
       const s = Math.floor(sec % 60);
       return `${m}:${s < 10 ? '0' : ''}${s}`;
-    }
-
-    function rampVolumeTo(targetVol) {
-      if (volumeRampTimer) {
-        clearInterval(volumeRampTimer);
-        volumeRampTimer = null;
-      }
-      const startVol = audioEl.volume;
-      const diff = targetVol - startVol;
-      if (Math.abs(diff) < 0.01) {
-        audioEl.volume = targetVol;
-        return;
-      }
-      const steps = 8;
-      let currentStep = 0;
-      volumeRampTimer = setInterval(() => {
-        currentStep++;
-        const nextVal = startVol + (diff * (currentStep / steps));
-        audioEl.volume = Math.max(0, Math.min(1, nextVal));
-        if (currentStep >= steps) {
-          audioEl.volume = targetVol;
-          clearInterval(volumeRampTimer);
-          volumeRampTimer = null;
-        }
-      }, 25);
-    }
-
-    function applyDuckingVolume(active) {
-      if (isDuckingActive === active) return;
-      isDuckingActive = active;
-      rampVolumeTo(active ? DUCK_VOL : BASE_VOL);
-      document.getElementById('duckStatus').textContent = active ? 'Voce attiva (-)' : 'Audio puro';
-      document.getElementById('duckPillBtn').classList.toggle('is-active', active);
-    }
-
-    function evaluateDuckingState() {
-      const wantsDuck = localVoiceDetected || remoteSpeakerActive;
-      if (wantsDuck) {
-        if (releaseTimer) {
-          clearTimeout(releaseTimer);
-          releaseTimer = null;
-        }
-        applyDuckingVolume(true);
-      } else {
-        if (!releaseTimer && isDuckingActive) {
-          releaseTimer = setTimeout(() => {
-            releaseTimer = null;
-            if (!localVoiceDetected && !remoteSpeakerActive) {
-              applyDuckingVolume(false);
-            }
-          }, RELEASE_DELAY_MS);
-        }
-      }
     }
 
     function findLocalMicMediaStreamTrack() {
@@ -1808,7 +1758,7 @@
         if (attempt < 8) {
           micMonitorRetryTimer = setTimeout(() => startLocalMicMonitor(attempt + 1), 250);
         } else {
-          setMicStatusMessage('Microfono attivo (soglia ' + micThresholdDb + ' dB)', false, false);
+          setMicStatusMessage(`Microfono attivo (soglia ${micThresholdDb} dB)`, false, false);
         }
         return;
       }
@@ -1820,6 +1770,11 @@
         return;
       }
 
+      noiseFloorDb = -52;
+      speechCandidateSince = null;
+      lastDbSample = null;
+      dbModulationScore = 0;
+
       try {
         const analysisTrack = typeof mediaStreamTrack.clone === 'function'
           ? mediaStreamTrack.clone()
@@ -1827,30 +1782,34 @@
         localMicStream = new MediaStream([analysisTrack]);
         const micSource = micAudioCtx.createMediaStreamSource(localMicStream);
 
-        micVoiceFilter = micAudioCtx.createBiquadFilter();
-        micVoiceFilter.type = 'bandpass';
-        micVoiceFilter.frequency.value = 1100;
-        micVoiceFilter.Q.value = 0.8;
+        // Taglio bassi < 300 Hz (colpi/pesi/rimbombi) e alti > 3000 Hz (fruscii/ferraglia)
+        micHighpass = micAudioCtx.createBiquadFilter();
+        micHighpass.type = 'highpass';
+        micHighpass.frequency.value = 300;
+        micHighpass.Q.value = 0.7;
+
+        micLowpass = micAudioCtx.createBiquadFilter();
+        micLowpass.type = 'lowpass';
+        micLowpass.frequency.value = 3000;
+        micLowpass.Q.value = 0.7;
 
         micAnalyser = micAudioCtx.createAnalyser();
-        micAnalyser.fftSize = 512;
-        micAnalyser.smoothingTimeConstant = 0.72;
+        micAnalyser.fftSize = 1024;
+        micAnalyser.smoothingTimeConstant = 0.65;
 
-        micSource.connect(micVoiceFilter);
-        micVoiceFilter.connect(micAnalyser);
+        micSource.connect(micHighpass);
+        micHighpass.connect(micLowpass);
+        micLowpass.connect(micAnalyser);
         micDataArray = new Uint8Array(micAnalyser.fftSize);
       } catch (_) {
-        // Anche se l'analisi dB non è disponibile sul dispositivo, il microfono resta funzionante
         setMicStatusMessage(`Microfono attivo (soglia ${micThresholdDb} dB)`, false, false);
         return;
       }
 
       const tick = () => {
         if (!micEnabled || !micAnalyser) {
-          localVoiceDetected = false;
-          aboveThresholdSince = null;
+          speechCandidateSince = null;
           setMicTransmissionGate(false);
-          evaluateDuckingState();
           return;
         }
 
@@ -1866,29 +1825,49 @@
         }
         const rms = Math.sqrt(sumSquares / micDataArray.length);
         const currentDb = rmsToDb(rms);
+        const zcr = computeZeroCrossingRate(micDataArray);
         const now = performance.now();
 
-        if (currentDb >= micThresholdDb) {
-          if (aboveThresholdSince === null) aboveThresholdSince = now;
-          if (now - aboveThresholdSince >= VOICE_HOLD_MS) {
-            localVoiceDetected = true;
+        // Aggiorna lentamente il rumore di fondo quando non stiamo trasmettendo
+        if (!micGateOpen) {
+          const floorAlpha = currentDb < noiseFloorDb ? 0.12 : 0.02;
+          noiseFloorDb = Math.max(-60, Math.min(-18, noiseFloorDb + (currentDb - noiseFloorDb) * floorAlpha));
+        }
+
+        if (lastDbSample !== null) {
+          const delta = Math.abs(currentDb - lastDbSample);
+          dbModulationScore = dbModulationScore * 0.8 + delta * 0.2;
+        }
+        lastDbSample = currentDb;
+
+        const aboveThreshold = currentDb >= micThresholdDb;
+        const aboveNoiseFloor = currentDb >= (Math.round(noiseFloorDb) + SNR_MARGIN_DB);
+        const hasSpeechFormants = zcr >= MIN_SPEECH_ZCR && zcr <= MAX_SPEECH_ZCR;
+        const hasSyllableVariation = dbModulationScore >= 0.45;
+        const looksLikeUserVoice = aboveThreshold && aboveNoiseFloor && hasSpeechFormants && hasSyllableVariation;
+
+        if (looksLikeUserVoice) {
+          if (speechCandidateSince === null) {
+            speechCandidateSince = now;
+          }
+          if (now - speechCandidateSince >= VOICE_HOLD_MS) {
             lastGateOpenTime = now;
             setMicTransmissionGate(true);
           }
         } else {
-          aboveThresholdSince = null;
+          speechCandidateSince = null;
           if (micGateOpen && (now - lastGateOpenTime >= GATE_HANGOVER_MS)) {
-            localVoiceDetected = false;
             setMicTransmissionGate(false);
-          } else if (!micGateOpen) {
-            localVoiceDetected = false;
           }
         }
 
-        const stateLabel = micGateOpen ? 'Tua voce in onda' : 'In attesa della tua voce';
-        setMicStatusMessage(`${stateLabel}: ${currentDb} dB (soglia ${micThresholdDb} dB)`, false, micGateOpen);
+        const stateLabel = micGateOpen ? 'Tua voce rilevata' : 'Solo tua voce (in attesa)';
+        setMicStatusMessage(
+          `${stateLabel}: ${currentDb} dB · fondo ${Math.round(noiseFloorDb)} dB · soglia ${micThresholdDb} dB`,
+          false,
+          micGateOpen
+        );
 
-        evaluateDuckingState();
         micMeterRaf = requestAnimationFrame(tick);
       };
 
@@ -1910,13 +1889,14 @@
         });
         localMicStream = null;
       }
-      micVoiceFilter = null;
+      micHighpass = null;
+      micLowpass = null;
       micAnalyser = null;
       micDataArray = null;
-      localVoiceDetected = false;
-      aboveThresholdSince = null;
+      speechCandidateSince = null;
+      lastDbSample = null;
+      dbModulationScore = 0;
       setMicStatusMessage('Microfono spento (-60 dB)', false, false);
-      evaluateDuckingState();
     }
 
     function emitRoomPlayback(action, trackUrl, trackPosition = 0) {
@@ -2263,7 +2243,7 @@
         await lkRoom.localParticipant.setMicrophoneEnabled(true, {
           echoCancellation: true,
           noiseSuppression: true,
-          autoGainControl: true,
+          autoGainControl: false,
           channelCount: 1
         });
         micEnabled = true;
@@ -2275,7 +2255,7 @@
         }
 
         updateMicButtonUI();
-        setMicStatusMessage(`In attesa della tua voce: -60 dB (soglia ${micThresholdDb} dB)`, false, false);
+        setMicStatusMessage(`Solo tua voce (in attesa): -60 dB · soglia ${micThresholdDb} dB`, false, false);
         startLocalMicMonitor(0);
       } catch (err) {
         await stopAndUnpublishLocalMic();
