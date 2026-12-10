@@ -3,2099 +3,491 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0c090b" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="La Mela Sync" />
-  <link rel="apple-touch-icon" href="logo.JPG" />
-  <link rel="icon" type="image/jpeg" href="logo.JPG" />
-  <link rel="manifest" href="manifest.json" />
-  <title>La Mela Sync</title>
+  <title>Test Sync + Voce</title>
   <style>
-    :root {
-      --bg-app: #0c090b;
-      --bg-pink-glow: radial-gradient(circle at top left, rgba(244, 194, 210, 0.16), transparent 58%),
-                      radial-gradient(circle at bottom right, rgba(235, 168, 190, 0.11), transparent 55%),
-                      #0c090b;
-      --surface-1: linear-gradient(165deg, rgba(244, 194, 210, 0.08) 0%, rgba(20, 17, 19, 0.96) 55%, rgba(16, 13, 15, 0.98) 100%);
-      --surface-2: linear-gradient(155deg, rgba(244, 194, 210, 0.11) 0%, rgba(31, 26, 29, 0.96) 100%);
-      --surface-hover: linear-gradient(155deg, rgba(244, 194, 210, 0.18) 0%, rgba(42, 34, 39, 0.98) 100%);
-      --pill-bg: rgba(244, 194, 210, 0.10);
-      --pill-bg-active: rgba(244, 194, 210, 0.22);
-      --pink-soft: #f4c2d2;
-      --pink-mid: #e6a6bc;
-      --pink-deep: #b8788e;
-      --border-hairline: rgba(244, 194, 210, 0.18);
-      --border-strong: rgba(244, 194, 210, 0.36);
-      --text-primary: #f6edf0;
-      --text-secondary: #cbb5be;
-      --text-dim: #8d7881;
-      --accent-gradient: linear-gradient(135deg, #f8d2de 0%, #e8a7bd 100%);
-      --accent-ink: #1a0f14;
-      --active-pink: rgba(244, 194, 210, 0.24);
-      --beat-scale: 1;
-    }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
-      background: var(--bg-pink-glow);
-      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
+      background: #100d0f;
+      color: #f6edf0;
       margin: 0;
-      padding: 18px 16px 44px;
-      min-height: 100vh;
-      transition: background 0.55s ease, color 0.55s ease;
+      padding: 20px 16px 40px;
     }
-
-    .app-shell {
-      max-width: 480px;
-      margin: 0 auto;
+    .box {
+      max-width: 440px;
+      margin: 0 auto 14px;
+      background: #1b1619;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 16px;
     }
-
-    .app-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 2px 2px 14px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-shrink: 0;
-    }
-
-    .brand-logo-wrap {
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
-      background: #f2bccd;
-      border: 1px solid rgba(248, 210, 222, 0.65);
-      box-shadow: 0 4px 16px rgba(244, 194, 210, 0.18);
-      overflow: hidden;
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-    }
-
-    .brand-logo {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      filter: contrast(1.06);
-    }
-
     h1 {
-      margin: 0;
-      font-size: 20px;
-      font-weight: 700;
-      letter-spacing: -0.025em;
-      color: var(--text-primary);
-    }
-
-    button.rhythm-symbol-btn {
-      width: 34px;
-      height: 34px;
-      padding: 0;
-      margin-top: 0;
-      border-radius: 999px;
-      background: var(--pill-bg);
-      border: 1px solid var(--border-hairline);
-      box-shadow: none;
-      color: var(--text-secondary);
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-      transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease, transform 0.1s ease;
-    }
-
-    button.rhythm-symbol-btn:hover,
-    button.rhythm-symbol-btn:active {
-      background: var(--pill-bg-active);
-      border-color: var(--border-strong);
-      color: var(--pink-soft);
-    }
-
-    button.rhythm-symbol-btn.is-active {
-      background: var(--pill-bg-active);
-      border-color: var(--pink-soft);
-      color: var(--pink-soft);
-    }
-
-    .rhythm-symbol-icon {
-      width: 16px;
-      height: 16px;
-      fill: currentColor;
-      display: block;
-    }
-
-    .header-room-bar {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 8px;
-      min-width: 0;
-      flex: 1;
-    }
-
-    .header-room-meta {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      min-width: 0;
-    }
-
-    .room-pill {
-      display: inline-flex;
-      align-items: center;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      color: var(--pink-soft);
-      background: var(--pill-bg);
-      border: 1px solid var(--border-strong);
-      padding: 4px 9px;
-      border-radius: 999px;
-      max-width: 100%;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      transition: color 0.55s ease, border-color 0.55s ease, background 0.55s ease;
-    }
-
-    .header-users-line {
-      color: var(--text-secondary);
-      font-size: 11px;
-      margin-top: 3px;
-      line-height: 1.25;
-      max-width: 155px;
-      text-align: right;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .card {
-      background: var(--surface-1);
-      border: 1px solid var(--border-hairline);
-      border-radius: 20px;
-      padding: 18px;
-      margin-bottom: 14px;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36);
-      transition: background 0.55s ease, border-color 0.55s ease;
-    }
-
-    .card-title {
+      font-size: 18px;
       margin: 0 0 12px;
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: -0.015em;
-      color: var(--text-primary);
     }
-
     label {
       display: block;
       font-size: 12px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--text-secondary);
-      margin-top: 12px;
-    }
-
-    label:first-child {
-      margin-top: 0;
-    }
-
-    input[type="text"],
-    input:not([type]) {
-      width: 100%;
-      padding: 13px 14px;
-      border-radius: 12px;
-      background: var(--surface-2);
-      color: var(--text-primary);
-      border: 1px solid var(--border-hairline);
-      font-size: 15px;
-      margin-top: 6px;
-      outline: none;
-      transition: border-color 0.2s ease, background 0.55s ease;
-    }
-
-    input:focus {
-      border-color: var(--border-strong);
-      background: var(--surface-hover);
-    }
-
-    input[type="file"] {
-      width: 100%;
+      color: #cbb5be;
       margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: var(--surface-2);
-      border: 1px dashed var(--border-strong);
-      color: var(--text-secondary);
-      font-size: 13px;
     }
-
-    input[type="file"]::file-selector-button {
-      background: var(--accent-gradient);
-      color: var(--accent-ink);
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      padding: 6px 11px;
-      margin-right: 10px;
-      font-weight: 700;
-      font-size: 12px;
-      cursor: pointer;
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      margin-top: 4px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: #262024;
+      color: #f6edf0;
+      font-size: 15px;
+      box-sizing: border-box;
     }
-
     button {
       width: 100%;
-      padding: 13px 16px;
+      padding: 12px;
+      margin-top: 10px;
       border-radius: 999px;
-      border: 1px solid var(--border-strong);
+      border: none;
+      background: #f4c2d2;
+      color: #1a0f14;
       font-size: 14px;
       font-weight: 700;
-      letter-spacing: -0.01em;
-      margin-top: 10px;
       cursor: pointer;
-      color: var(--accent-ink);
-      background: var(--accent-gradient);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
-      transition: transform 0.12s ease, background 0.55s ease, border-color 0.55s ease, color 0.55s ease, opacity 0.15s ease;
     }
-
-    button:active {
-      transform: scale(0.985);
-      opacity: 0.94;
-    }
-
     button.secondary {
-      background: var(--surface-2);
-      color: var(--text-primary);
-      border-color: var(--border-hairline);
-      box-shadow: none;
-      font-weight: 600;
+      background: #2b2429;
+      color: #f6edf0;
+      border: 1px solid rgba(255, 255, 255, 0.14);
     }
-
-    button.secondary:hover,
-    button.secondary:active {
-      background: var(--surface-hover);
-      border-color: var(--border-strong);
+    button.active {
+      background: #a8e6cf;
+      color: #10241c;
     }
-
-    button.leave-btn {
-      width: auto;
-      margin-top: 0;
-      padding: 7px 12px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--pink-soft);
-      background: var(--pill-bg);
-      border: 1px solid var(--border-hairline);
-      box-shadow: none;
-      flex-shrink: 0;
+    .status {
+      font-size: 13px;
+      color: #cbb5be;
+      margin-top: 8px;
+      line-height: 1.4;
     }
-
-    button.leave-btn:hover,
-    button.leave-btn:active {
-      color: var(--text-primary);
-      background: var(--pill-bg-active);
-      border-color: var(--border-strong);
-    }
-
-    button.track-btn {
-      border-radius: 12px;
-      background: var(--surface-2);
-      color: var(--text-primary);
-      border: 1px solid var(--border-hairline);
-      box-shadow: none;
-      text-align: left;
-      padding: 8px 12px 8px 8px;
-      margin-top: 6px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    button.track-btn:hover,
-    button.track-btn:active {
-      background: var(--surface-hover);
-      border-color: var(--border-strong);
-    }
-
-    button.track-btn.is-playing {
-      border-color: var(--pink-soft);
-      background: var(--surface-hover);
-    }
-
-    button.track-btn::after {
-      content: "";
-      width: 0;
-      height: 0;
-      border-style: solid;
-      border-width: 5px 0 5px 8px;
-      border-color: transparent transparent transparent var(--pink-soft);
-      flex-shrink: 0;
-    }
-
-    .track-left {
-      display: flex;
-      align-items: center;
-      gap: 11px;
-      min-width: 0;
-      flex: 1;
-    }
-
-    .track-thumb {
-      width: 40px;
-      height: 40px;
-      border-radius: 8px;
-      background: #1a1417;
-      border: 1px solid var(--border-hairline);
-      object-fit: cover;
-      flex-shrink: 0;
-    }
-
-    .track-thumb.is-default-logo {
-      background: #f2bccd;
-      border-color: rgba(248, 210, 222, 0.65);
-      filter: contrast(1.06);
-    }
-
-    .track-meta {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
-
-    .track-row-title {
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--text-primary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .track-row-artist {
-      font-size: 12px;
-      font-weight: 400;
-      color: var(--text-secondary);
-      margin-top: 2px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    button.ptt-live,
-    button.mode-on {
-      background: var(--pill-bg-active);
-      color: var(--pink-soft);
-      border-color: var(--pink-soft);
-      box-shadow: 0 0 0 2px rgba(244, 194, 210, 0.16);
-    }
-
-    .mix-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 0 2px 6px;
-    }
-
     .row {
       display: flex;
-      gap: 10px;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .now-playing-stage {
-      background: var(--surface-1);
-      border: 1px solid var(--border-hairline);
-      border-radius: 22px;
-      padding: 18px 18px 16px;
-      margin-bottom: 14px;
-      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
-      transition: background 0.55s ease, border-color 0.55s ease, box-shadow 0.25s ease;
-    }
-
-    .cube-viewport {
-      width: 100%;
-      aspect-ratio: 1 / 1;
-      margin: 0 auto 20px;
-      perspective: 1100px;
-      touch-action: pan-y pinch-zoom;
-      user-select: none;
-      cursor: grab;
-    }
-
-    .cube-viewport:active {
-      cursor: grabbing;
-    }
-
-    .player-cover-stage {
-      width: 100%;
-      height: 100%;
-      border-radius: 14px;
-      background: #1a1417;
-      border: 1px solid var(--border-strong);
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.52);
-      overflow: hidden;
-      display: grid;
-      place-items: center;
-      transform-style: preserve-3d;
-      transform: scale(var(--beat-scale)) rotateY(0deg);
-      transition: border-color 0.55s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-      will-change: transform;
-    }
-
-    .player-cover-stage.is-dragging {
-      transition: border-color 0.55s ease;
-    }
-
-    .player-cover-stage.is-default-logo-box {
-      background: #f2bccd;
-      border-color: rgba(248, 210, 222, 0.75);
-    }
-
-    .player-cover-stage img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      pointer-events: none;
-      -webkit-user-drag: none;
-    }
-
-    .player-cover-stage img.is-default-logo {
-      filter: contrast(1.06);
-    }
-
-    .swipe-hint-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 11px;
-      color: var(--text-dim);
-      margin-top: -12px;
-      margin-bottom: 12px;
-      padding: 0 2px;
-    }
-
-    .track-heading-btn {
-      width: auto;
-      margin: 0;
-      padding: 0;
-      background: transparent;
-      border: none;
-      box-shadow: none;
-      color: var(--text-primary);
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      text-align: left;
-    }
-
-    .track-heading-btn:active {
-      transform: none;
-      opacity: 0.85;
-    }
-
-    #trackTitle {
-      margin: 0;
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: -0.025em;
-      line-height: 1.2;
-      color: var(--text-primary);
-    }
-
-    .title-chevron {
-      font-size: 20px;
-      font-weight: 400;
-      color: var(--text-secondary);
-      line-height: 1;
-      transform: translateY(1px);
-    }
-
-    #trackArtist {
-      margin-top: 4px;
-      font-size: 14px;
-      font-weight: 400;
-      color: var(--text-secondary);
-      line-height: 1.3;
-    }
-
-    .action-pills-row {
-      display: flex;
-      align-items: center;
       gap: 8px;
-      margin-top: 14px;
-      margin-bottom: 18px;
-      overflow-x: auto;
-      scrollbar-width: none;
     }
-
-    .action-pills-row::-webkit-scrollbar {
-      display: none;
-    }
-
-    button.action-pill {
-      width: auto;
-      margin-top: 0;
-      padding: 8px 13px;
-      border-radius: 999px;
-      background: var(--pill-bg);
-      border: 1px solid var(--border-hairline);
-      box-shadow: none;
-      color: var(--text-primary);
-      font-size: 12px;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    button.action-pill:hover,
-    button.action-pill:active {
-      background: var(--pill-bg-active);
-      border-color: var(--border-strong);
-    }
-
-    button.action-pill.is-active {
-      background: var(--pill-bg-active);
-      border-color: var(--pink-soft);
-      color: var(--pink-soft);
-    }
-
-    .pill-icon {
-      width: 14px;
-      height: 14px;
-      fill: currentColor;
-      flex-shrink: 0;
-    }
-
-    input[type="range"]#seekBar {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 100%;
-      height: 4px;
-      border-radius: 999px;
-      background: var(--active-pink);
-      outline: none;
-      margin: 6px 0 8px;
-      cursor: pointer;
-      transition: background 0.55s ease;
-    }
-
-    input[type="range"]#seekBar::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: var(--text-primary);
-      border: 1px solid var(--border-strong);
-      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
-      cursor: pointer;
-    }
-
-    .time-row {
-      font-size: 12px;
-      font-variant-numeric: tabular-nums;
-      color: var(--text-secondary);
-    }
-
-    .transport-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      margin-top: 12px;
-    }
-
-    button.transport-side {
-      width: 42px;
-      height: 42px;
-      padding: 0;
-      margin-top: 0;
-      border-radius: 999px;
-      background: transparent;
-      border: 1px solid transparent;
-      box-shadow: none;
-      color: var(--text-secondary);
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-    }
-
-    button.transport-side:hover,
-    button.transport-side:active {
-      color: var(--pink-soft);
-      background: var(--pill-bg);
-    }
-
-    button.transport-side.mode-on {
-      color: var(--pink-soft);
-      background: var(--pill-bg-active);
-      border-color: var(--border-strong);
-    }
-
-    button.transport-step {
-      width: 48px;
-      height: 48px;
-      padding: 0;
-      margin-top: 0;
-      border-radius: 999px;
-      background: transparent;
-      border: 1px solid transparent;
-      box-shadow: none;
-      color: var(--text-primary);
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-    }
-
-    button.transport-step:hover,
-    button.transport-step:active {
-      background: var(--pill-bg);
-      color: var(--pink-soft);
-    }
-
-    button.transport-main {
-      width: 64px;
-      height: 64px;
-      padding: 0;
-      margin-top: 0;
-      border-radius: 999px;
-      background: var(--accent-gradient);
-      color: var(--accent-ink);
-      border: 1px solid var(--border-strong);
-      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.34);
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-    }
-
-    .transport-icon {
-      width: 21px;
-      height: 21px;
-      display: block;
-      fill: currentColor;
-    }
-
-    .transport-main .transport-icon {
-      width: 25px;
-      height: 25px;
-    }
-
-    .bottom-handle {
-      width: 34px;
-      height: 4px;
-      border-radius: 999px;
-      background: var(--border-strong);
-      margin: 18px auto 8px;
-    }
-
-    .mix-footer-label {
-      text-align: center;
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--text-secondary);
-      margin-bottom: 2px;
-    }
-
-    .section-label {
-      color: var(--pink-soft);
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      transition: color 0.55s ease;
-    }
-
-    details.extra-sources {
-      margin-top: 12px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border-hairline);
-    }
-
-    details.extra-sources summary {
-      list-style: none;
-      cursor: pointer;
-      color: var(--text-secondary);
-      font-size: 13px;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 4px 2px;
-    }
-
-    details.extra-sources summary::-webkit-details-marker {
-      display: none;
-    }
-
-    details.extra-sources summary::after {
-      content: "+";
-      font-size: 16px;
-      color: var(--pink-soft);
-      transition: color 0.55s ease;
-    }
-
-    details.extra-sources[open] summary::after {
-      content: "−";
-    }
-
-    .extra-body {
-      margin-top: 8px;
-    }
-
-    .mic-level {
-      color: var(--text-secondary);
-      font-size: 13px;
-      font-weight: 500;
-      margin-top: 2px;
-      line-height: 1.35;
-    }
-
-    .mic-level.is-error {
-      color: var(--pink-soft);
-    }
-
-    .mic-level.is-transmitting {
-      color: var(--pink-soft);
-      font-weight: 700;
-    }
-
-    .walkie-box {
+    .row button {
       margin-top: 10px;
-      padding: 12px;
-      border-radius: 14px;
-      background: var(--surface-2);
-      border: 1px solid var(--border-hairline);
-    }
-
-    button.ptt-main-btn {
-      margin-top: 0;
-      padding: 16px;
-      font-size: 15px;
-      user-select: none;
-      -webkit-user-select: none;
-      touch-action: manipulation;
-    }
-
-    .mic-subhint {
-      margin-top: 8px;
-      font-size: 11px;
-      color: var(--text-dim);
-      line-height: 1.35;
-    }
-
-    .sync-banner {
-      margin-top: 10px;
-      padding: 8px 12px;
-      border-radius: 10px;
-      background: var(--pill-bg);
-      border: 1px solid var(--border-hairline);
-      font-size: 12px;
-      color: var(--pink-soft);
-      display: none;
     }
   </style>
 </head>
 <body>
-  <div class="app-shell">
-    <header class="app-header">
-      <div class="brand">
-        <div class="brand-logo-wrap">
-          <img src="logo.JPG" alt="La Mela Sync" class="brand-logo" />
-        </div>
-        <h1>Sync</h1>
-        <button id="rhythmToggleBtn" type="button" class="rhythm-symbol-btn" title="Sfumature a ritmo" aria-label="Sfumature a ritmo" aria-pressed="false">
-          <svg class="rhythm-symbol-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 10h2v4H4v-4zm4-4h2v12H8V6zm4 2h2v8h-2V8zm4-3h2v14h-2V5zm4 5h2v4h-2v-4z"/>
-          </svg>
-        </button>
-      </div>
+  <div id="lobby" class="box">
+    <h1>Test Musica Sincronizzata + Voce</h1>
+    <label for="username">Nome</label>
+    <input id="username" placeholder="Es. Marco" />
+    <label for="roomCode">Codice stanza</label>
+    <input id="roomCode" placeholder="Es. TEST1" />
+    <button id="joinBtn">Entra nella stanza</button>
+  </div>
 
-      <div id="headerRoomBar" class="header-room-bar" style="display: none;">
-        <div class="header-room-meta">
-          <span id="roomLabel" class="room-pill">Stanza</span>
-          <div id="usersList" class="header-users-line">In attesa...</div>
-        </div>
-        <button id="leaveBtn" type="button" class="leave-btn">Esci</button>
-      </div>
-    </header>
-
-    <div id="lobby" class="card">
-      <h2 class="card-title">Entra in una stanza</h2>
-
-      <label for="username">Nome</label>
-      <input id="username" placeholder="Es. Marco" />
-
-      <label for="roomCode">Codice stanza</label>
-      <input id="roomCode" placeholder="Es. PALESTRA1" />
-
-      <button id="joinBtn">Entra</button>
+  <div id="roomView" style="display: none;">
+    <div class="box">
+      <div id="roomInfo" style="font-weight: 700; font-size: 15px;">Stanza</div>
+      <div id="usersInfo" class="status">Partecipanti: in attesa...</div>
+      <button id="leaveBtn" class="secondary">Esci</button>
     </div>
 
-    <div id="roomView" style="display: none;">
-      <div class="now-playing-stage">
-        <div id="cubeViewport" class="cube-viewport" title="Sfoglia a sinistra o a destra per cambiare traccia">
-          <div id="playerCoverBox" class="player-cover-stage is-default-logo-box">
-            <img id="playerCoverImg" src="logo.JPG" alt="Copertina" class="is-default-logo" />
-          </div>
-        </div>
-
-        <div class="swipe-hint-row" aria-hidden="true">
-          <span>‹ Precedente</span>
-          <span>Sfoglia faccia cubo</span>
-          <span>Successivo ›</span>
-        </div>
-
-        <button id="scrollToMixBtn" type="button" class="track-heading-btn" title="Vai a Mix brani">
-          <h2 id="trackTitle">Chill Lo-Fi Vibes</h2>
-          <span class="title-chevron" aria-hidden="true">›</span>
-        </button>
-        <div id="trackArtist">Artista</div>
-
-        <div id="autoPlayNotice" class="sync-banner">
-          Tocca Play o un brano per avviare l'audio sincronizzato su questo dispositivo.
-        </div>
-
-        <div class="action-pills-row">
-          <button id="duckPillBtn" type="button" class="action-pill is-active" title="Microfono spento durante l'ascolto">
-            <svg class="pill-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>
-            </svg>
-            <span id="duckStatus">Mic off in ascolto</span>
-          </button>
-
-          <button id="localPlayPauseBtn" type="button" class="action-pill">
-            <svg class="pill-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 1a9 9 0 0 0-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2a7 7 0 0 1 14 0v2h-4v8h3c1.66 0 3-1.34 3-3v-7a9 9 0 0 0-9-9z"/>
-            </svg>
-            <span id="localSoloLabel">Solo per me</span>
-          </button>
-
-          <button id="jumpMicBtn" type="button" class="action-pill">
-            <svg class="pill-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/>
-            </svg>
-            <span>Walkie-Talkie</span>
-          </button>
-        </div>
-
-        <input id="seekBar" type="range" min="0" max="100" value="0" />
-        <div class="row time-row">
-          <span id="currentTime">0:00</span>
-          <span id="totalTime">0:00</span>
-        </div>
-
-        <div class="transport-row">
-          <button id="shuffleBtn" type="button" class="transport-side" title="Shuffle" aria-label="Shuffle">
-            <svg class="transport-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M17 3h4v4h-2V6.41l-3.29 3.3-1.42-1.42L17.59 5H17V3zM4 6h3.59l3.12 3.12-1.42 1.42L6.76 8H4V6zm10.29 8.46 1.42-1.42L19 16.34V15h2v4h-4v-2h.59l-3.3-2.54zM4 16h2.76l3.53-3.53 1.42 1.42L7.59 18H4v-2z"/>
-            </svg>
-          </button>
-          <button id="prevTrackBtn" type="button" class="transport-step" title="Brano precedente" aria-label="Brano precedente">
-            <svg class="transport-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 6h2v12H6V6zm3.5 6 8.5 6V6l-8.5 6z"/>
-            </svg>
-          </button>
-          <button id="playPauseBtn" type="button" class="transport-main" title="Play sincronizzato" aria-label="Play sincronizzato">
-            <svg id="playPauseIcon" class="transport-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M8 5.5v13l11-6.5-11-6.5z"/>
-            </svg>
-          </button>
-          <button id="nextTrackBtn" type="button" class="transport-step" title="Brano successivo" aria-label="Brano successivo">
-            <svg class="transport-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
-            </svg>
-          </button>
-          <button id="repeatBtn" type="button" class="transport-side" title="Ripeti brano" aria-label="Ripeti brano">
-            <svg class="transport-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/>
-            </svg>
-          </button>
-        </div>
-
-        <div class="bottom-handle" aria-hidden="true"></div>
-        <div id="mixFooterLabel" class="mix-footer-label">Mix - Chill Lo-Fi Vibes</div>
+    <div class="box">
+      <h1>1. Musica sincronizzata</h1>
+      <div id="trackLabel" class="status">Traccia: SoundHelix Song 1</div>
+      <div class="row">
+        <button id="playBtn">Play per tutti</button>
+        <button id="pauseBtn" class="secondary">Pausa per tutti</button>
       </div>
+      <div id="musicStatus" class="status">Volume musica: 100%</div>
+    </div>
 
-      <div id="mixSectionCard" class="card">
-        <div class="mix-header">
-          <span class="section-label">Mix brani</span>
-        </div>
-        <div id="mixTracksContainer"></div>
-
-        <details class="extra-sources">
-          <summary>Altre sorgenti audio</summary>
-          <div class="extra-body">
-            <input id="audioUrlInput" placeholder="Link diretto .mp3 / .wav..." />
-            <button id="playUrlBtn" class="secondary">Avvia link per tutti</button>
-            <input id="fileInput" type="file" accept="*/*" />
-          </div>
-        </details>
-      </div>
-
-      <div id="micSectionCard" class="card">
-        <h3 class="card-title">Walkie-Talkie (attivo solo quando parli)</h3>
-        <div id="micLevelText" class="mic-level">Microfono spento — ascolto audio libero</div>
-
-        <div class="walkie-box">
-          <button id="pttBtn" type="button" class="ptt-main-btn">
-            Tieni premuto per parlare
-          </button>
-          <button id="pttToggleBtn" type="button" class="secondary">
-            Oppure tocca per aprire / chiudere
-          </button>
-          <div class="mic-subhint">
-            Il microfono viene acceso solo mentre comunichi e spento subito appena rilasci o chiudi.
-          </div>
-        </div>
-      </div>
+    <div class="box">
+      <h1>2. Microfono alla voce + abbassamento musica</h1>
+      <button id="micToggleBtn" class="secondary">Attiva microfono</button>
+      <div id="micStatus" class="status">Microfono: spento</div>
+      <label for="thresholdSlider">Soglia voce (dB): <span id="thresholdLabel">-32 dB</span></label>
+      <input id="thresholdSlider" type="range" min="-50" max="-15" step="1" value="-32" />
     </div>
   </div>
 
   <script src="https://cdn.socket.io/4.8.0/socket.io.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
   <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
-
     const SERVER_URL = 'https://syncbeat-server-fyxy.onrender.com';
-    const DEFAULT_COVER = 'logo.JPG';
-    const DEFAULT_TRACK = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
+    const TRACK_URL = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
 
-    const COLOR_THEMES = [
-      {
-        soft: '#f4c2d2',
-        glowA: 'rgba(244, 194, 210, 0.16)',
-        glowB: 'rgba(235, 168, 190, 0.11)',
-        surfA: 'rgba(244, 194, 210, 0.08)',
-        surfB: 'rgba(244, 194, 210, 0.12)',
-        surfHover: 'rgba(244, 194, 210, 0.19)',
-        pillBg: 'rgba(244, 194, 210, 0.10)',
-        pillActive: 'rgba(244, 194, 210, 0.22)',
-        borderSoft: 'rgba(244, 194, 210, 0.18)',
-        borderStrong: 'rgba(244, 194, 210, 0.36)',
-        accentFrom: '#f8d2de',
-        accentTo: '#e8a7bd',
-        activeTint: 'rgba(244, 194, 210, 0.24)'
-      },
-      {
-        soft: '#d8c4f8',
-        glowA: 'rgba(216, 196, 248, 0.16)',
-        glowB: 'rgba(176, 152, 236, 0.11)',
-        surfA: 'rgba(216, 196, 248, 0.08)',
-        surfB: 'rgba(216, 196, 248, 0.12)',
-        surfHover: 'rgba(216, 196, 248, 0.19)',
-        pillBg: 'rgba(216, 196, 248, 0.10)',
-        pillActive: 'rgba(216, 196, 248, 0.22)',
-        borderSoft: 'rgba(216, 196, 248, 0.18)',
-        borderStrong: 'rgba(216, 196, 248, 0.36)',
-        accentFrom: '#e6d8fc',
-        accentTo: '#c2a6f2',
-        activeTint: 'rgba(216, 196, 248, 0.24)'
-      },
-      {
-        soft: '#f7cbb4',
-        glowA: 'rgba(247, 203, 180, 0.16)',
-        glowB: 'rgba(235, 174, 146, 0.11)',
-        surfA: 'rgba(247, 203, 180, 0.08)',
-        surfB: 'rgba(247, 203, 180, 0.12)',
-        surfHover: 'rgba(247, 203, 180, 0.19)',
-        pillBg: 'rgba(247, 203, 180, 0.10)',
-        pillActive: 'rgba(247, 203, 180, 0.22)',
-        borderSoft: 'rgba(247, 203, 180, 0.18)',
-        borderStrong: 'rgba(247, 203, 180, 0.36)',
-        accentFrom: '#fad9c8',
-        accentTo: '#e9ad8e',
-        activeTint: 'rgba(247, 203, 180, 0.24)'
-      },
-      {
-        soft: '#bde3f7',
-        glowA: 'rgba(189, 227, 247, 0.16)',
-        glowB: 'rgba(148, 202, 235, 0.11)',
-        surfA: 'rgba(189, 227, 247, 0.08)',
-        surfB: 'rgba(189, 227, 247, 0.12)',
-        surfHover: 'rgba(189, 227, 247, 0.19)',
-        pillBg: 'rgba(189, 227, 247, 0.10)',
-        pillActive: 'rgba(189, 227, 247, 0.22)',
-        borderSoft: 'rgba(189, 227, 247, 0.18)',
-        borderStrong: 'rgba(189, 227, 247, 0.36)',
-        accentFrom: '#d2ecfa',
-        accentTo: '#9ecfeb',
-        activeTint: 'rgba(189, 227, 247, 0.24)'
-      },
-      {
-        soft: '#bfead8',
-        glowA: 'rgba(191, 234, 216, 0.15)',
-        glowB: 'rgba(150, 214, 188, 0.10)',
-        surfA: 'rgba(191, 234, 216, 0.08)',
-        surfB: 'rgba(191, 234, 216, 0.12)',
-        surfHover: 'rgba(191, 234, 216, 0.18)',
-        pillBg: 'rgba(191, 234, 216, 0.10)',
-        pillActive: 'rgba(191, 234, 216, 0.22)',
-        borderSoft: 'rgba(191, 234, 216, 0.18)',
-        borderStrong: 'rgba(191, 234, 216, 0.36)',
-        accentFrom: '#d4f3e5',
-        accentTo: '#9fd8be',
-        activeTint: 'rgba(191, 234, 216, 0.23)'
-      }
-    ];
+    const FULL_VOLUME = 1.0;
+    const DUCKED_VOLUME = 0.25;
+    const VOICE_HOLD_MS = 120;
+    const VOICE_RELEASE_MS = 350;
 
-    const MIX_TRACKS = [
-      {
-        title: 'A Place For My Head',
-        artist: 'Linking Park',
-        cover: 'https://filipponanni95-commits.github.io/syncbeat-web/LP.JPG',
-        url: 'https://filipponanni95-commits.github.io/syncbeat-web/Aplaceformyhead.mp3'
-      },
-      {
-        title: 'Can You Feel My Heart',
-        artist: 'Bring Me The Horizon',
-        cover: 'https://filipponanni95-commits.github.io/syncbeat-web/BMTH.JPG',
-        url: 'https://filipponanni95-commits.github.io/syncbeat-web/Can-you-feel my-heart-bring me-the-horizon.mp3'
-      },
-      {
-        title: 'Spit It Out',
-        artist: 'Aesthetic Perfection',
-        cover: 'https://filipponanni95-commits.github.io/syncbeat-web/AP.JPG',
-        url: 'https://filipponanni95-commits.github.io/syncbeat-web/Spit-it-out-Aesthetic-perfection.mp3'
-      },
-      {
-        title: 'The Plan',
-        artist: 'Maceo Plex - The Plan (Feat. Baby Monsta) (Ellum)',
-        cover: 'https://filipponanni95-commits.github.io/syncbeat-web/MP.JPG',
-        url: 'https://filipponanni95-commits.github.io/syncbeat-web/The-Plan-Maceo-Plex.mp3.m4a',
-      },
-{
-        title: 'I Sit On Acid',
-        artist: 'Lords Of Acid',
-        cover: 'https://filipponanni95-commits.github.io/syncbeat-web/LOA.JPG',
-        url: 'https://filipponanni95-commits.github.io/syncbeat-web/I-Sit-On-Acid-Lords-Of-Acid.mp3',
-      },
-{
-        title: 'Rorschach',
-        artist: 'Aesthetic Perfection',
-        cover: 'https://filipponanni95-commits.github.io/syncbeat-web/APR.JPG',
-        url: 'https://filipponanni95-commits.github.io/syncbeat-web/Aesthetic-Perfection-Rorschach.mp3',
-      }
-    ];
-
-    const BASE_VOL = 1.0;
-    const MIN_BEAT_THEME_GAP_MS = 380;
+    // Elemento audio musicale puro: non viene collegato a Web Audio API né alterato come qualità
+    const audioEl = new Audio(TRACK_URL);
+    audioEl.preload = 'auto';
+    audioEl.playsInline = true;
+    audioEl.volume = FULL_VOLUME;
 
     let socket = null;
     let lkRoom = null;
-    let pttActive = false;
-    let pttBusy = false;
-
-    let shuffleEnabled = false;
-    let repeatTrackEnabled = false;
-    let rhythmColorEnabled = false;
-    let localSoloMode = false;
-    let currentTrackIndex = 0;
+    let roomId = '';
+    let username = '';
     let clockOffset = 0;
-    let currentRoomId = '';
-    let currentUsername = '';
-    let isSeeking = false;
-    let pendingSyncTimer = null;
-    let isCubeAnimating = false;
+    let syncTimer = null;
 
-    let colorThemeIndex = 0;
-    let lastThemeShiftTime = 0;
-    let rhythmBeatTimer = null;
+    let micEnabled = false;
+    let micGateOpen = false;
+    let voiceThresholdDb = -32;
+    let aboveSince = null;
+    let lastVoiceTime = 0;
+    let remoteSpeaking = false;
+    let isDucked = false;
+    let volTimer = null;
 
-    const remoteAudioElements = new Map();
+    let audioCtx = null;
+    let analyser = null;
+    let timeData = null;
+    let rafId = null;
+    let monitorStream = null;
+    const remoteEls = new Map();
 
-    // Elemento audio sincronizzato: nessuna modifica al volume o ai filtri
-    const audioEl = new Audio();
-    audioEl.playsInline = true;
-    audioEl.preload = 'auto';
-    audioEl.volume = BASE_VOL;
-
-    function showAutoPlayNotice(show) {
-      const el = document.getElementById('autoPlayNotice');
-      if (el) el.style.display = show ? 'block' : 'none';
+    function rmsToDb(rms) {
+      if (!rms || rms <= 0.00001) return -60;
+      return Math.max(-60, Math.min(0, Math.round(20 * Math.log10(rms))));
     }
 
-    function applyColorTheme(idx) {
-      const t = COLOR_THEMES[idx % COLOR_THEMES.length];
-      const root = document.documentElement.style;
-      root.setProperty('--pink-soft', t.soft);
-      root.setProperty('--bg-pink-glow',
-        `radial-gradient(circle at top left, ${t.glowA}, transparent 58%), ` +
-        `radial-gradient(circle at bottom right, ${t.glowB}, transparent 55%), #0c090b`
-      );
-      root.setProperty('--surface-1',
-        `linear-gradient(165deg, ${t.surfA} 0%, rgba(20, 17, 19, 0.96) 55%, rgba(16, 13, 15, 0.98) 100%)`
-      );
-      root.setProperty('--surface-2',
-        `linear-gradient(155deg, ${t.surfB} 0%, rgba(31, 26, 29, 0.96) 100%)`
-      );
-      root.setProperty('--surface-hover',
-        `linear-gradient(155deg, ${t.surfHover} 0%, rgba(42, 34, 39, 0.98) 100%)`
-      );
-      root.setProperty('--pill-bg', t.pillBg);
-      root.setProperty('--pill-bg-active', t.pillActive);
-      root.setProperty('--border-hairline', t.borderSoft);
-      root.setProperty('--border-strong', t.borderStrong);
-      root.setProperty('--accent-gradient', `linear-gradient(135deg, ${t.accentFrom} 0%, ${t.accentTo} 100%)`);
-      root.setProperty('--active-pink', t.activeTint);
+    function setMusicStatus(text) {
+      document.getElementById('musicStatus').textContent = text;
     }
 
-    function advanceColorTheme(now = performance.now()) {
-      colorThemeIndex = (colorThemeIndex + 1) % COLOR_THEMES.length;
-      applyColorTheme(colorThemeIndex);
-      lastThemeShiftTime = now;
+    function setMicStatus(text) {
+      document.getElementById('micStatus').textContent = text;
     }
 
-    function setBeatPulse(intensity = 0) {
-      const clamped = Math.max(0, Math.min(1, intensity));
-      const scale = (1 + clamped * 0.02).toFixed(4);
-      document.documentElement.style.setProperty('--beat-scale', scale);
-    }
-
-    function stopRhythmEngine() {
-      if (rhythmBeatTimer) {
-        clearInterval(rhythmBeatTimer);
-        rhythmBeatTimer = null;
+    function rampMusicVolume(targetVol) {
+      if (volTimer) {
+        clearInterval(volTimer);
+        volTimer = null;
       }
-      setBeatPulse(0);
-    }
-
-    function resetToDefaultPink() {
-      stopRhythmEngine();
-      colorThemeIndex = 0;
-      lastThemeShiftTime = 0;
-      applyColorTheme(0);
-    }
-
-    function getActiveTrackBpm() {
-      const current = MIX_TRACKS[currentTrackIndex];
-      return current && typeof current.bpm === 'number' && current.bpm > 0 ? current.bpm : 120;
-    }
-
-    function syncRhythmState() {
-      stopRhythmEngine();
-      if (!rhythmColorEnabled || audioEl.paused) {
+      const startVol = audioEl.volume;
+      const delta = targetVol - startVol;
+      if (Math.abs(delta) < 0.01) {
+        audioEl.volume = targetVol;
+        setMusicStatus(`Volume musica: ${Math.round(targetVol * 100)}%`);
         return;
       }
-      const bpm = getActiveTrackBpm();
-      const beatsPerShift = bpm >= 105 ? 2 : 1;
-      const stepMs = Math.max(400, Math.round((60000 / bpm) * beatsPerShift));
+      let step = 0;
+      const steps = 6;
+      volTimer = setInterval(() => {
+        step++;
+        audioEl.volume = Math.max(0, Math.min(1, startVol + (delta * step) / steps));
+        setMusicStatus(`Volume musica: ${Math.round(audioEl.volume * 100)}%`);
+        if (step >= steps) {
+          clearInterval(volTimer);
+          volTimer = null;
+        }
+      }, 25);
+    }
 
-      rhythmBeatTimer = setInterval(() => {
-        if (!rhythmColorEnabled || audioEl.paused) return;
+    function updateMusicDucking() {
+      const shouldDuck = micGateOpen || remoteSpeaking;
+      if (shouldDuck === isDucked) return;
+      isDucked = shouldDuck;
+      rampMusicVolume(shouldDuck ? DUCKED_VOLUME : FULL_VOLUME);
+    }
+
+    function getLocalMicTrack() {
+      if (!lkRoom || !lkRoom.localParticipant || !window.LivekitClient) return null;
+      const pubs = Array.from(lkRoom.localParticipant.audioTrackPublications.values());
+      const pub = pubs.find((p) => p.track && p.track.mediaStreamTrack);
+      return pub ? pub.track : null;
+    }
+
+    async function setMicGate(open) {
+      if (micGateOpen === open) return;
+      micGateOpen = open;
+      const lkTrack = getLocalMicTrack();
+      if (lkTrack) {
+        try {
+          if (open) await lkTrack.unmute();
+          else await lkTrack.mute();
+        } catch (_) {}
+      }
+      updateMusicDucking();
+    }
+
+    async function startVoiceDetector() {
+      const lkTrack = getLocalMicTrack();
+      if (!lkTrack || !lkTrack.mediaStreamTrack) return;
+
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+
+      if (!audioCtx) {
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === 'suspended') {
+        await audioCtx.resume().catch(() => {});
+      }
+
+      const cloned = typeof lkTrack.mediaStreamTrack.clone === 'function'
+        ? lkTrack.mediaStreamTrack.clone()
+        : lkTrack.mediaStreamTrack;
+      monitorStream = new MediaStream([cloned]);
+
+      const source = audioCtx.createMediaStreamSource(monitorStream);
+      const bandpass = audioCtx.createBiquadFilter();
+      bandpass.type = 'bandpass';
+      bandpass.frequency.value = 1100;
+      bandpass.Q.value = 0.8;
+
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.65;
+
+      source.connect(bandpass);
+      bandpass.connect(analyser);
+      timeData = new Uint8Array(analyser.fftSize);
+
+      const loop = () => {
+        if (!micEnabled || !analyser) return;
+        analyser.getByteTimeDomainData(timeData);
+
+        let sum = 0;
+        for (let i = 0; i < timeData.length; i++) {
+          const v = (timeData[i] - 128) / 128;
+          sum += v * v;
+        }
+        const db = rmsToDb(Math.sqrt(sum / timeData.length));
         const now = performance.now();
-        setBeatPulse(0.72);
-        setTimeout(() => setBeatPulse(0), 140);
-        if (now - lastThemeShiftTime >= MIN_BEAT_THEME_GAP_MS) {
-          advanceColorTheme(now);
+
+        if (db >= voiceThresholdDb) {
+          if (aboveSince === null) aboveSince = now;
+          if (now - aboveSince >= VOICE_HOLD_MS) {
+            lastVoiceTime = now;
+            setMicGate(true);
+          }
+        } else {
+          aboveSince = null;
+          if (micGateOpen && (now - lastVoiceTime >= VOICE_RELEASE_MS)) {
+            setMicGate(false);
+          }
         }
-      }, stepMs);
-    }
 
-    function updateRhythmToggleUI() {
-      const btn = document.getElementById('rhythmToggleBtn');
-      if (!btn) return;
-      btn.classList.toggle('is-active', rhythmColorEnabled);
-      btn.setAttribute('aria-pressed', String(rhythmColorEnabled));
-    }
+        setMicStatus(
+          micGateOpen
+            ? `Microfono APERTO (parlando) · ${db} dB`
+            : `Microfono in attesa · ${db} dB (soglia ${voiceThresholdDb} dB)`
+        );
 
-    applyColorTheme(0);
-
-    function rotateCubeToTrack(direction = 1, onMidpoint = null) {
-      const stage = document.getElementById('playerCoverBox');
-      if (!stage) {
-        if (onMidpoint) onMidpoint();
-        return;
-      }
-      if (isCubeAnimating) {
-        if (onMidpoint) onMidpoint();
-        return;
-      }
-      isCubeAnimating = true;
-      stage.classList.remove('is-dragging');
-
-      const outAngle = direction >= 0 ? -90 : 90;
-      const inStartAngle = direction >= 0 ? 90 : -90;
-
-      stage.style.transition = 'transform 0.21s cubic-bezier(0.4, 0, 0.8, 0.4), border-color 0.55s ease';
-      stage.style.transform = `scale(var(--beat-scale)) rotateY(${outAngle}deg)`;
-
-      setTimeout(() => {
-        if (onMidpoint) onMidpoint();
-        stage.style.transition = 'none';
-        stage.style.transform = `scale(var(--beat-scale)) rotateY(${inStartAngle}deg)`;
-
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            stage.style.transition = 'transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.55s ease';
-            stage.style.transform = 'scale(var(--beat-scale)) rotateY(0deg)';
-            setTimeout(() => {
-              isCubeAnimating = false;
-            }, 290);
-          });
-        });
-      }, 215);
-    }
-
-    function updatePlayPauseIcon() {
-      const btn = document.getElementById('playPauseBtn');
-      const icon = document.getElementById('playPauseIcon');
-      if (!btn || !icon) return;
-      const isPlaying = !audioEl.paused;
-      icon.innerHTML = isPlaying
-        ? '<path d="M6.5 5.5h3.5v13H6.5v-13zm7.5 0h3.5v13H14v-13z"/>'
-        : '<path d="M8 5.5v13l11-6.5-11-6.5z"/>';
-      btn.title = isPlaying ? 'Pausa per tutti' : 'Play sincronizzato';
-      btn.setAttribute('aria-label', isPlaying ? 'Pausa per tutti' : 'Play sincronizzato');
-
-      const soloBtn = document.getElementById('localPlayPauseBtn');
-      const soloLabel = document.getElementById('localSoloLabel');
-      if (soloBtn) {
-        soloBtn.classList.toggle('is-active', isPlaying && localSoloMode);
-      }
-      if (soloLabel) {
-        soloLabel.textContent = (!audioEl.paused && localSoloMode) ? 'Pausa solo mio' : 'Solo per me';
-      }
-    }
-
-    function updateModeButtonsUI() {
-      const shuffleBtn = document.getElementById('shuffleBtn');
-      const repeatBtn = document.getElementById('repeatBtn');
-      if (shuffleBtn) {
-        shuffleBtn.classList.toggle('mode-on', shuffleEnabled);
-        shuffleBtn.setAttribute('aria-pressed', String(shuffleEnabled));
-      }
-      if (repeatBtn) {
-        repeatBtn.classList.toggle('mode-on', repeatTrackEnabled);
-        repeatBtn.setAttribute('aria-pressed', String(repeatTrackEnabled));
-      }
-    }
-
-    function highlightActiveMixTrack() {
-      const buttons = document.querySelectorAll('#mixTracksContainer .track-btn');
-      buttons.forEach((btn, idx) => {
-        btn.classList.toggle('is-playing', idx === currentTrackIndex);
-      });
-    }
-
-    function setMicStatusMessage(msg, isError = false, isTransmitting = false) {
-      const el = document.getElementById('micLevelText');
-      if (!el) return;
-      el.textContent = msg;
-      el.classList.toggle('is-error', isError);
-      el.classList.toggle('is-transmitting', isTransmitting);
-    }
-
-    function updatePttUI() {
-      const pttBtn = document.getElementById('pttBtn');
-      const toggleBtn = document.getElementById('pttToggleBtn');
-      const pill = document.getElementById('jumpMicBtn');
-      const statusPill = document.getElementById('duckStatus');
-
-      if (pttBtn) {
-        pttBtn.textContent = pttActive ? 'Sto parlando... (rilascia per chiudere)' : 'Tieni premuto per parlare';
-        pttBtn.classList.toggle('ptt-live', pttActive);
-      }
-      if (toggleBtn) {
-        toggleBtn.textContent = pttActive ? 'Chiudi microfono ora' : 'Oppure tocca per aprire / chiudere';
-        toggleBtn.classList.toggle('ptt-live', pttActive);
-      }
-      if (pill) {
-        pill.classList.toggle('is-active', pttActive);
-      }
-      if (statusPill) {
-        statusPill.textContent = pttActive ? 'Mic ON (parlando)' : 'Mic off in ascolto';
-      }
-    }
-
-    function preloadAudioSource(url) {
-      if (!url) return;
-      if (audioEl.src !== url) {
-        audioEl.src = url;
-      }
-      audioEl.preload = 'auto';
-      audioEl.load();
-    }
-
-    function waitForAudioReady(targetEl, timeoutMs = 1500) {
-      return new Promise((resolve) => {
-        if (!targetEl || targetEl.readyState >= 2) {
-          resolve();
-          return;
-        }
-        let settled = false;
-        const finish = () => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          targetEl.removeEventListener('canplay', finish);
-          targetEl.removeEventListener('loadeddata', finish);
-          resolve();
-        };
-        const timer = setTimeout(finish, timeoutMs);
-        targetEl.addEventListener('canplay', finish, { once: true });
-        targetEl.addEventListener('loadeddata', finish, { once: true });
-      });
-    }
-
-    function waitForMetadata(targetEl, timeoutMs = 1200) {
-      return new Promise((resolve) => {
-        if (!targetEl || targetEl.readyState >= 1) {
-          resolve();
-          return;
-        }
-        let settled = false;
-        const finish = () => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          targetEl.removeEventListener('loadedmetadata', finish);
-          resolve();
-        };
-        const timer = setTimeout(finish, timeoutMs);
-        targetEl.addEventListener('loadedmetadata', finish, { once: true });
-      });
-    }
-
-    function applyCoverToImg(imgEl, coverUrl, boxEl = null) {
-      const target = coverUrl || DEFAULT_COVER;
-      const isFallback = target === DEFAULT_COVER;
-      imgEl.classList.toggle('is-default-logo', isFallback);
-      if (boxEl) {
-        boxEl.classList.toggle('is-default-logo-box', isFallback);
-      }
-      imgEl.onerror = () => {
-        imgEl.onerror = null;
-        imgEl.src = DEFAULT_COVER;
-        imgEl.classList.add('is-default-logo');
-        if (boxEl) {
-          boxEl.classList.add('is-default-logo-box');
-        }
+        rafId = requestAnimationFrame(loop);
       };
-      imgEl.src = target;
+
+      rafId = requestAnimationFrame(loop);
     }
 
-    function setNowPlayingMeta(title, artist = 'Brano in stanza', coverUrl = DEFAULT_COVER) {
-      const cleanTitle = title || 'Traccia audio';
-      document.getElementById('trackTitle').textContent = cleanTitle;
-      document.getElementById('trackArtist').textContent = artist || 'Brano in stanza';
-      document.getElementById('mixFooterLabel').textContent = `Mix - ${cleanTitle}`;
-      const coverEl = document.getElementById('playerCoverImg');
-      const coverBox = document.getElementById('playerCoverBox');
-      if (coverEl) {
-        applyCoverToImg(coverEl, coverUrl, coverBox);
+    function stopVoiceDetector() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
       }
-    }
-
-    function syncMetaFromUrl(url) {
-      if (!url) return;
-      const idx = MIX_TRACKS.findIndex((t) => t.url === url);
-      if (idx !== -1) {
-        currentTrackIndex = idx;
-        const matched = MIX_TRACKS[idx];
-        setNowPlayingMeta(matched.title, matched.artist, matched.cover);
-        highlightActiveMixTrack();
-      }
-    }
-
-    function pickAdjacentMixTrackIndex(direction = 1) {
-      if (!MIX_TRACKS.length) return 0;
-      if (MIX_TRACKS.length === 1) return 0;
-
-      if (shuffleEnabled) {
-        let nextIdx = Math.floor(Math.random() * MIX_TRACKS.length);
-        if (nextIdx === currentTrackIndex) {
-          nextIdx = (currentTrackIndex + 1) % MIX_TRACKS.length;
-        }
-        return nextIdx;
-      }
-
-      return (currentTrackIndex + direction + MIX_TRACKS.length) % MIX_TRACKS.length;
-    }
-
-    async function safePlayAudio(url, positionSec = null) {
-      const targetUrl = url || audioEl.src || DEFAULT_TRACK;
-      if (audioEl.src !== targetUrl) {
-        preloadAudioSource(targetUrl);
-      }
-      syncMetaFromUrl(targetUrl);
-      audioEl.volume = BASE_VOL;
-
-      if (typeof positionSec === 'number' && !Number.isNaN(positionSec)) {
-        await waitForMetadata(audioEl);
-        try {
-          audioEl.currentTime = Math.max(0, positionSec);
-        } catch (_) {}
-      }
-
-      await waitForAudioReady(audioEl);
-      try {
-        await audioEl.play();
-        showAutoPlayNotice(false);
-      } catch (err) {
-        showAutoPlayNotice(true);
-        console.warn('Riproduzione audio bloccata o in attesa di interazione:', err);
-      }
-      updatePlayPauseIcon();
-      if (!audioEl.paused && rhythmColorEnabled) {
-        syncRhythmState();
-      }
-    }
-
-    function cleanupRemoteAudioElements() {
-      for (const [sid, entry] of remoteAudioElements.entries()) {
-        try {
-          if (entry.track) entry.track.detach();
-          if (entry.el && entry.el.parentNode) entry.el.parentNode.removeChild(entry.el);
-        } catch (_) {}
-        remoteAudioElements.delete(sid);
-      }
-    }
-
-    // Spegne e rimuove completamente la traccia microfono quando non stai parlando
-    async function releaseMicrophoneCompletely() {
-      pttActive = false;
-      updatePttUI();
-
-      if (lkRoom && lkRoom.localParticipant && window.LivekitClient) {
-        const pubs = Array.from(lkRoom.localParticipant.audioTrackPublications.values());
-        for (const pub of pubs) {
-          const isMic = !pub.source || pub.source === LivekitClient.Track.Source.Microphone;
-          if (!isMic) continue;
-
-          try {
-            if (pub.track && pub.track.mediaStreamTrack) {
-              pub.track.mediaStreamTrack.stop();
-            }
-          } catch (_) {}
-
-          try {
-            if (pub.track) {
-              await lkRoom.localParticipant.unpublishTrack(pub.track, true);
-            }
-          } catch (_) {}
-        }
-
-        try {
-          await lkRoom.localParticipant.setMicrophoneEnabled(false);
-        } catch (_) {}
-      }
-
-      setMicStatusMessage('Microfono spento — ascolto audio libero', false, false);
-    }
-
-    // Accende il microfono solo nel momento esatto in cui comunichi
-    async function engageMicrophoneForSpeech() {
-      if (pttActive || pttBusy) return;
-      pttBusy = true;
-      try {
-        setMicStatusMessage('Apertura microfono...', false, true);
-        const connected = await ensureLiveKitConnected();
-        if (!connected || !lkRoom) {
-          throw new Error('Stanza vocale non connessa');
-        }
-
-        await releaseMicrophoneCompletely();
-        await lkRoom.localParticipant.setMicrophoneEnabled(true, {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: false,
-          channelCount: 1
+      if (monitorStream) {
+        monitorStream.getTracks().forEach((t) => {
+          try { t.stop(); } catch (_) {}
         });
-
-        pttActive = true;
-        updatePttUI();
-        setMicStatusMessage('In onda: stai comunicando con la stanza', false, true);
-      } catch (err) {
-        await releaseMicrophoneCompletely();
-        const reason = err && err.message ? err.message : 'Permesso microfono negato';
-        setMicStatusMessage(`Errore microfono: ${reason}`, true, false);
-      } finally {
-        pttBusy = false;
+        monitorStream = null;
       }
+      analyser = null;
+      timeData = null;
+      aboveSince = null;
+      setMicGate(false);
     }
 
-    async function leaveRoomAndReset() {
-      if (pendingSyncTimer) {
-        clearTimeout(pendingSyncTimer);
-        pendingSyncTimer = null;
-      }
-      localSoloMode = false;
-      showAutoPlayNotice(false);
-
-      try {
-        audioEl.pause();
-        audioEl.volume = BASE_VOL;
-      } catch (_) {}
-
-      resetToDefaultPink();
-      cleanupRemoteAudioElements();
-      await releaseMicrophoneCompletely();
-
-      if (lkRoom) {
-        try { await lkRoom.disconnect(); } catch (_) {}
-        lkRoom = null;
-      }
-
-      if (socket) {
-        try { socket.disconnect(); } catch (_) {}
-        socket = null;
-      }
-
-      currentRoomId = '';
-      clockOffset = 0;
-      currentTrackIndex = 0;
-      shuffleEnabled = false;
-      repeatTrackEnabled = false;
-      rhythmColorEnabled = false;
-      updateRhythmToggleUI();
-      updateModeButtonsUI();
-      highlightActiveMixTrack();
-      setNowPlayingMeta('Chill Lo-Fi Vibes', 'Artista', DEFAULT_COVER);
-      setMicStatusMessage('Microfono spento — ascolto audio libero', false, false);
-      document.getElementById('usersList').textContent = 'In attesa...';
-      document.getElementById('usersList').title = '';
-      document.getElementById('headerRoomBar').style.display = 'none';
-      updatePlayPauseIcon();
-      document.getElementById('roomView').style.display = 'none';
-      document.getElementById('lobby').style.display = 'block';
-    }
-
-    async function connectLiveKitRoom() {
-      if (!window.LivekitClient) {
-        throw new Error('Libreria vocale non caricata');
-      }
-
-      const tokenRes = await fetch(`${SERVER_URL}/get-livekit-token`, {
+    async function connectLiveKit() {
+      const res = await fetch(`${SERVER_URL}/get-livekit-token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ roomId: currentRoomId, username: currentUsername })
+        body: JSON.stringify({ roomId, username })
       });
-      if (!tokenRes.ok) {
-        throw new Error(`Token voce non disponibile (HTTP ${tokenRes.status})`);
-      }
-      const data = await tokenRes.json();
-      if (!data.token || !data.serverUrl) {
-        throw new Error('Configurazione voce incompleta dal server');
-      }
+      if (!res.ok) throw new Error('Token LiveKit non disponibile');
+      const cfg = await res.json();
 
       if (lkRoom) {
         try { await lkRoom.disconnect(); } catch (_) {}
       }
 
-      lkRoom = new LivekitClient.Room({
-        adaptiveStream: true,
-        dynacast: true
-      });
+      lkRoom = new LivekitClient.Room({ adaptiveStream: true, dynacast: true });
 
-      lkRoom.on(LivekitClient.RoomEvent.TrackSubscribed, (track, publication, participant) => {
+      lkRoom.on(LivekitClient.RoomEvent.TrackSubscribed, (track, pub, participant) => {
         if (track.kind === LivekitClient.Track.Kind.Audio) {
-          const key = (publication && publication.trackSid) || (participant && participant.sid) || track.sid || String(Date.now());
+          const key = (pub && pub.trackSid) || (participant && participant.sid) || String(Date.now());
           const el = track.attach();
           el.autoplay = true;
           el.playsInline = true;
           document.body.appendChild(el);
           el.play().catch(() => {});
-          remoteAudioElements.set(key, { track, el });
+          remoteEls.set(key, { track, el });
         }
       });
 
-      lkRoom.on(LivekitClient.RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
+      lkRoom.on(LivekitClient.RoomEvent.TrackUnsubscribed, (track, pub, participant) => {
         if (track.kind === LivekitClient.Track.Kind.Audio) {
-          const key = (publication && publication.trackSid) || (participant && participant.sid) || track.sid;
-          const entry = key ? remoteAudioElements.get(key) : null;
-          if (entry) {
+          const key = (pub && pub.trackSid) || (participant && participant.sid);
+          const item = key ? remoteEls.get(key) : null;
+          if (item) {
             try {
-              track.detach(entry.el);
-              if (entry.el && entry.el.parentNode) entry.el.parentNode.removeChild(entry.el);
+              track.detach(item.el);
+              if (item.el.parentNode) item.el.parentNode.removeChild(item.el);
             } catch (_) {}
-            remoteAudioElements.delete(key);
-          } else {
-            try { track.detach(); } catch (_) {}
+            remoteEls.delete(key);
           }
         }
       });
 
-      lkRoom.on(LivekitClient.RoomEvent.Disconnected, () => {
-        pttActive = false;
-        cleanupRemoteAudioElements();
-        updatePttUI();
-        setMicStatusMessage('Connessione vocale disconnessa', true, false);
+      lkRoom.on(LivekitClient.RoomEvent.ActiveSpeakersChanged, (speakers) => {
+        remoteSpeaking = speakers.some(
+          (s) => s.identity !== lkRoom.localParticipant.identity && s.audioLevel > 0.05
+        );
+        updateMusicDucking();
       });
 
-      await lkRoom.connect(data.serverUrl, data.token);
-      // Assicura che all'ingresso in stanza il microfono sia spento
-      try { await lkRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}
+      await lkRoom.connect(cfg.serverUrl, cfg.token);
     }
 
-    async function ensureLiveKitConnected() {
-      if (lkRoom && lkRoom.state === LivekitClient.ConnectionState.Connected) {
-        return true;
-      }
-      await connectLiveKitRoom();
-      return Boolean(lkRoom && lkRoom.state === LivekitClient.ConnectionState.Connected);
-    }
+    document.getElementById('thresholdSlider').addEventListener('input', (e) => {
+      voiceThresholdDb = Number(e.target.value);
+      document.getElementById('thresholdLabel').textContent = `${voiceThresholdDb} dB`;
+    });
 
-    function formatSec(sec) {
-      if (!isFinite(sec) || sec < 0) return '0:00';
-      const m = Math.floor(sec / 60);
-      const s = Math.floor(sec % 60);
-      return `${m}:${s < 10 ? '0' : ''}${s}`;
-    }
-
-    function emitRoomPlayback(action, trackUrl, trackPosition = 0) {
-      if (!socket || !socket.connected || !currentRoomId) return false;
+    document.getElementById('playBtn').addEventListener('click', () => {
+      if (!socket || !socket.connected) return;
       socket.emit('playback_command', {
-        roomId: currentRoomId,
-        action,
-        trackUrl,
-        trackPosition
+        roomId,
+        action: 'PLAY',
+        trackUrl: audioEl.src || TRACK_URL,
+        trackPosition: audioEl.currentTime || 0
       });
-      return true;
-    }
+    });
 
-    async function triggerTrackPlay(title, artist, url, coverUrl = DEFAULT_COVER, trackIndex = null) {
-      if (!url) return;
-      if (typeof trackIndex === 'number') {
-        currentTrackIndex = trackIndex;
-      }
-      localSoloMode = false;
-      setNowPlayingMeta(title, artist, coverUrl);
-      highlightActiveMixTrack();
-      preloadAudioSource(url);
-
-      if (!emitRoomPlayback('PLAY', url, 0)) {
-        await safePlayAudio(url, 0);
-      }
-    }
-
-    async function stepMixTrack(direction = 1) {
-      if (!MIX_TRACKS.length) return;
-      const nextIdx = pickAdjacentMixTrackIndex(direction);
-      const track = MIX_TRACKS[nextIdx];
-      if (!track) return;
-
-      rotateCubeToTrack(direction, () => {
-        currentTrackIndex = nextIdx;
-        setNowPlayingMeta(track.title, track.artist, track.cover);
-        highlightActiveMixTrack();
+    document.getElementById('pauseBtn').addEventListener('click', () => {
+      if (!socket || !socket.connected) return;
+      socket.emit('playback_command', {
+        roomId,
+        action: 'PAUSE',
+        trackUrl: audioEl.src || TRACK_URL,
+        trackPosition: audioEl.currentTime || 0
       });
+    });
 
-      localSoloMode = false;
-      preloadAudioSource(track.url);
-      if (!emitRoomPlayback('PLAY', track.url, 0)) {
-        await safePlayAudio(track.url, 0);
-      }
-    }
-
-    function initCubeSwipe() {
-      const viewport = document.getElementById('cubeViewport');
-      const stage = document.getElementById('playerCoverBox');
-      if (!viewport || !stage) return;
-
-      let startX = 0;
-      let startY = 0;
-      let deltaX = 0;
-      let tracking = false;
-      let horizontalLocked = false;
-
-      const onStart = (clientX, clientY) => {
-        if (isCubeAnimating) return;
-        startX = clientX;
-        startY = clientY;
-        deltaX = 0;
-        tracking = true;
-        horizontalLocked = false;
-        stage.classList.add('is-dragging');
-      };
-
-      const onMove = (clientX, clientY, e = null) => {
-        if (!tracking) return;
-        const dx = clientX - startX;
-        const dy = clientY - startY;
-
-        if (!horizontalLocked) {
-          if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-            horizontalLocked = true;
-          } else if (Math.abs(dy) > 12) {
-            tracking = false;
-            stage.classList.remove('is-dragging');
-            stage.style.transform = 'scale(var(--beat-scale)) rotateY(0deg)';
-            return;
-          } else {
-            return;
+    document.getElementById('micToggleBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('micToggleBtn');
+      if (!micEnabled) {
+        try {
+          if (!lkRoom || lkRoom.state !== LivekitClient.ConnectionState.Connected) {
+            await connectLiveKit();
           }
+          await lkRoom.localParticipant.setMicrophoneEnabled(true, {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: false,
+            channelCount: 1
+          });
+          const track = getLocalMicTrack();
+          if (track) await track.mute();
+
+          micEnabled = true;
+          btn.textContent = 'Disattiva microfono';
+          btn.classList.add('active');
+          setMicStatus('Microfono pronto: parla per aprire');
+          await startVoiceDetector();
+        } catch (err) {
+          setMicStatus(`Errore microfono: ${err.message || err}`);
         }
-
-        if (e && e.cancelable) e.preventDefault();
-        deltaX = Math.max(-140, Math.min(140, dx));
-        const previewAngle = (deltaX / 140) * 32;
-        stage.style.transform = `scale(var(--beat-scale)) rotateY(${previewAngle.toFixed(1)}deg)`;
-      };
-
-      const onEnd = () => {
-        if (!tracking) return;
-        tracking = false;
-        stage.classList.remove('is-dragging');
-
-        if (horizontalLocked && Math.abs(deltaX) >= 42) {
-          const direction = deltaX < 0 ? 1 : -1;
-          stepMixTrack(direction);
-        } else {
-          stage.style.transition = 'transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.55s ease';
-          stage.style.transform = 'scale(var(--beat-scale)) rotateY(0deg)';
-        }
-        deltaX = 0;
-        horizontalLocked = false;
-      };
-
-      viewport.addEventListener('touchstart', (e) => {
-        if (e.touches.length !== 1) return;
-        onStart(e.touches[0].clientX, e.touches[0].clientY);
-      }, { passive: true });
-
-      viewport.addEventListener('touchmove', (e) => {
-        if (e.touches.length !== 1) return;
-        onMove(e.touches[0].clientX, e.touches[0].clientY, e);
-      }, { passive: false });
-
-      viewport.addEventListener('touchend', onEnd);
-      viewport.addEventListener('touchcancel', onEnd);
-
-      viewport.addEventListener('pointerdown', (e) => {
-        if (e.pointerType === 'touch') return;
-        onStart(e.clientX, e.clientY);
-      });
-
-      window.addEventListener('pointermove', (e) => {
-        if (e.pointerType === 'touch' || !tracking) return;
-        onMove(e.clientX, e.clientY);
-      });
-
-      window.addEventListener('pointerup', (e) => {
-        if (e.pointerType === 'touch') return;
-        onEnd();
-      });
-    }
-
-    function renderMixTracks() {
-      const container = document.getElementById('mixTracksContainer');
-      if (!container) return;
-      container.innerHTML = '';
-      MIX_TRACKS.forEach((track, idx) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'track-btn' + (idx === currentTrackIndex ? ' is-playing' : '');
-
-        const left = document.createElement('span');
-        left.className = 'track-left';
-
-        const thumb = document.createElement('img');
-        thumb.className = 'track-thumb';
-        thumb.alt = track.title;
-        applyCoverToImg(thumb, track.cover);
-
-        const meta = document.createElement('span');
-        meta.className = 'track-meta';
-
-        const titleEl = document.createElement('span');
-        titleEl.className = 'track-row-title';
-        titleEl.textContent = track.title;
-
-        const artistEl = document.createElement('span');
-        artistEl.className = 'track-row-artist';
-        artistEl.textContent = track.artist || '';
-
-        meta.appendChild(titleEl);
-        if (track.artist) meta.appendChild(artistEl);
-
-        left.appendChild(thumb);
-        left.appendChild(meta);
-        btn.appendChild(left);
-
-        btn.addEventListener('click', () => triggerTrackPlay(track.title, track.artist, track.url, track.cover, idx));
-        container.appendChild(btn);
-      });
-    }
-
-    renderMixTracks();
-    initCubeSwipe();
-    preloadAudioSource(DEFAULT_TRACK);
-    updatePlayPauseIcon();
-    updatePttUI();
-
-    document.getElementById('rhythmToggleBtn').addEventListener('click', () => {
-      rhythmColorEnabled = !rhythmColorEnabled;
-      lastThemeShiftTime = 0;
-      updateRhythmToggleUI();
-      if (rhythmColorEnabled) {
-        syncRhythmState();
       } else {
-        resetToDefaultPink();
-      }
-    });
-
-    audioEl.addEventListener('play', () => {
-      updatePlayPauseIcon();
-      if (rhythmColorEnabled) {
-        syncRhythmState();
-      }
-    });
-
-    audioEl.addEventListener('pause', () => {
-      localSoloMode = false;
-      updatePlayPauseIcon();
-      stopRhythmEngine();
-    });
-
-    audioEl.addEventListener('ended', async () => {
-      if (!MIX_TRACKS.length) return;
-      if (repeatTrackEnabled) {
-        const current = MIX_TRACKS[currentTrackIndex] || {
-          title: document.getElementById('trackTitle').textContent,
-          artist: document.getElementById('trackArtist').textContent,
-          cover: document.getElementById('playerCoverImg').src,
-          url: audioEl.src || DEFAULT_TRACK
-        };
-        await triggerTrackPlay(current.title, current.artist, current.url, current.cover, currentTrackIndex);
-        return;
-      }
-      await stepMixTrack(1);
-    });
-
-    document.getElementById('shuffleBtn').addEventListener('click', () => {
-      shuffleEnabled = !shuffleEnabled;
-      updateModeButtonsUI();
-    });
-
-    document.getElementById('repeatBtn').addEventListener('click', () => {
-      repeatTrackEnabled = !repeatTrackEnabled;
-      updateModeButtonsUI();
-    });
-
-    document.getElementById('prevTrackBtn').addEventListener('click', () => stepMixTrack(-1));
-    document.getElementById('nextTrackBtn').addEventListener('click', () => stepMixTrack(1));
-
-    document.getElementById('scrollToMixBtn').addEventListener('click', () => {
-      document.getElementById('mixSectionCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-
-    document.getElementById('jumpMicBtn').addEventListener('click', () => {
-      document.getElementById('micSectionCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-
-    document.getElementById('duckPillBtn').addEventListener('click', () => {
-      document.getElementById('micSectionCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-
-    audioEl.addEventListener('timeupdate', () => {
-      if (isSeeking || !audioEl.duration) return;
-      document.getElementById('seekBar').value = (audioEl.currentTime / audioEl.duration) * 100;
-      document.getElementById('currentTime').textContent = formatSec(audioEl.currentTime);
-      document.getElementById('totalTime').textContent = formatSec(audioEl.duration);
-    });
-
-    const seekBar = document.getElementById('seekBar');
-    seekBar.addEventListener('input', () => { isSeeking = true; });
-    seekBar.addEventListener('change', () => {
-      isSeeking = false;
-      if (!audioEl.duration) return;
-      const targetSec = (seekBar.value / 100) * audioEl.duration;
-      const action = audioEl.paused ? 'PAUSE' : 'PLAY';
-      if (!emitRoomPlayback(action, audioEl.src || DEFAULT_TRACK, targetSec)) {
-        audioEl.currentTime = targetSec;
-      }
-    });
-
-    document.getElementById('localPlayPauseBtn').addEventListener('click', async () => {
-      if (audioEl.paused) {
-        localSoloMode = true;
-        await safePlayAudio(audioEl.src || DEFAULT_TRACK);
-      } else {
-        localSoloMode = false;
-        audioEl.pause();
-      }
-      updatePlayPauseIcon();
-    });
-
-    document.getElementById('playPauseBtn').addEventListener('click', async () => {
-      const action = audioEl.paused ? 'PLAY' : 'PAUSE';
-      localSoloMode = false;
-      if (!emitRoomPlayback(action, audioEl.src || DEFAULT_TRACK, audioEl.currentTime || 0)) {
-        if (action === 'PLAY') {
-          await safePlayAudio(audioEl.src || DEFAULT_TRACK);
-        } else {
-          audioEl.pause();
+        micEnabled = false;
+        stopVoiceDetector();
+        if (lkRoom && lkRoom.localParticipant) {
+          try { await lkRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}
         }
-        updatePlayPauseIcon();
+        btn.textContent = 'Attiva microfono';
+        btn.classList.remove('active');
+        setMicStatus('Microfono: spento');
       }
     });
-
-    document.getElementById('playUrlBtn').addEventListener('click', async () => {
-      const url = document.getElementById('audioUrlInput').value.trim();
-      if (!url) return alert('Inserisci un link audio diretto.');
-      const title = decodeURIComponent(url.split('/').pop().split('?')[0] || 'Traccia da link');
-      await triggerTrackPlay(title, 'Link esterno', url, DEFAULT_COVER, null);
-    });
-
-    document.getElementById('fileInput').addEventListener('change', async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      try {
-        const formData = new FormData();
-        formData.append('audio', file);
-        const res = await fetch(`${SERVER_URL}/upload-track`, {
-          method: 'POST',
-          body: formData
-        });
-        const data = await res.json();
-        if (data.trackUrl) {
-          preloadAudioSource(data.trackUrl);
-          setNowPlayingMeta(data.title || file.name, 'File caricato', data.coverUrl || DEFAULT_COVER);
-          if (!emitRoomPlayback('PLAY', data.trackUrl, 0)) {
-            await safePlayAudio(data.trackUrl, 0);
-          }
-        }
-      } catch (err) {
-        console.warn('Errore upload traccia:', err);
-      }
-    });
-
-    // Push-to-Talk: tieni premuto per parlare, rilascia per spegnere subito il microfono
-    const pttBtn = document.getElementById('pttBtn');
-    pttBtn.addEventListener('pointerdown', async (e) => {
-      e.preventDefault();
-      await engageMicrophoneForSpeech();
-    });
-
-    const stopPttOnRelease = async () => {
-      if (pttActive || pttBusy) {
-        await releaseMicrophoneCompletely();
-      }
-    };
-
-    pttBtn.addEventListener('pointerup', stopPttOnRelease);
-    pttBtn.addEventListener('pointercancel', stopPttOnRelease);
-    pttBtn.addEventListener('pointerleave', stopPttOnRelease);
-
-    // Toggle rapido: tocca per aprire il microfono, tocca di nuovo per chiuderlo
-    document.getElementById('pttToggleBtn').addEventListener('click', async () => {
-      if (pttActive) {
-        await releaseMicrophoneCompletely();
-      } else {
-        await engageMicrophoneForSpeech();
-      }
-    });
-
-    document.getElementById('leaveBtn').addEventListener('click', leaveRoomAndReset);
 
     document.getElementById('joinBtn').addEventListener('click', async () => {
-      currentUsername = (document.getElementById('username').value || 'Ospite').trim();
-      currentRoomId = (document.getElementById('roomCode').value || '').trim().toUpperCase();
-      if (!currentRoomId) return alert('Inserisci un codice stanza.');
+      username = (document.getElementById('username').value || 'Ospite').trim();
+      roomId = (document.getElementById('roomCode').value || '').trim().toUpperCase();
+      if (!roomId) return alert('Inserisci un codice stanza');
 
       document.getElementById('lobby').style.display = 'none';
       document.getElementById('roomView').style.display = 'block';
-      document.getElementById('headerRoomBar').style.display = 'flex';
-      document.getElementById('roomLabel').textContent = `Stanza ${currentRoomId}`;
-
-      if (socket) {
-        try { socket.disconnect(); } catch (_) {}
-      }
+      document.getElementById('roomInfo').textContent = `Stanza: ${roomId} (${username})`;
 
       socket = io(SERVER_URL);
       socket.on('connect', () => {
         const t0 = Date.now();
-        let joined = false;
-        const finishJoin = () => {
-          if (joined) return;
-          joined = true;
-          socket.emit('join_room', { roomId: currentRoomId, username: currentUsername });
-        };
-        const syncFallback = setTimeout(finishJoin, 600);
-
         socket.emit('sync_time', t0, (payload) => {
-          clearTimeout(syncFallback);
           if (payload && typeof payload.serverTime === 'number') {
-            const sent = typeof payload.clientSentTime === 'number' ? payload.clientSentTime : t0;
             const t1 = Date.now();
+            const sent = typeof payload.clientSentTime === 'number' ? payload.clientSentTime : t0;
             clockOffset = Math.round((payload.serverTime + (t1 - sent) / 2) - t1);
           }
-          finishJoin();
+          socket.emit('join_room', { roomId, username });
         });
       });
 
       socket.on('users_update', (users) => {
-        const list = Array.isArray(users) ? users : [];
-        const names = list.map(u => u.username).join(', ');
-        const el = document.getElementById('usersList');
-        el.textContent = names ? `(${list.length}) ${names}` : 'In attesa...';
-        el.title = names ? `In ascolto: ${names}` : '';
+        const names = (Array.isArray(users) ? users : []).map((u) => u.username).join(', ');
+        document.getElementById('usersInfo').textContent = `Partecipanti: ${names || 'nessuno'}`;
       });
 
-      socket.on('sync_playback', async ({ action, trackUrl, trackPosition, executeAtServerTime }) => {
-        if (pendingSyncTimer) {
-          clearTimeout(pendingSyncTimer);
-          pendingSyncTimer = null;
-        }
-
+      socket.on('sync_playback', ({ action, trackUrl, trackPosition, executeAtServerTime }) => {
+        if (syncTimer) clearTimeout(syncTimer);
         if (trackUrl && audioEl.src !== trackUrl) {
-          preloadAudioSource(trackUrl);
+          audioEl.src = trackUrl;
+          audioEl.load();
         }
-        syncMetaFromUrl(trackUrl);
+        const nowServer = Date.now() + clockOffset;
+        const delay = Math.max(0, Math.min(1500, (executeAtServerTime || nowServer) - nowServer));
 
-        const targetServerTime = typeof executeAtServerTime === 'number' ? executeAtServerTime : (Date.now() + clockOffset);
-        const delay = Math.max(0, Math.min(1500, targetServerTime - (Date.now() + clockOffset)));
-
-        pendingSyncTimer = setTimeout(async () => {
-          pendingSyncTimer = null;
-          localSoloMode = false;
-          if (trackUrl && audioEl.src !== trackUrl) {
-            preloadAudioSource(trackUrl);
+        syncTimer = setTimeout(async () => {
+          if (typeof trackPosition === 'number' && !Number.isNaN(trackPosition)) {
+            try { audioEl.currentTime = Math.max(0, trackPosition); } catch (_) {}
           }
           if (action === 'PLAY') {
-            await safePlayAudio(trackUrl || audioEl.src || DEFAULT_TRACK, trackPosition);
+            try { await audioEl.play(); } catch (_) {}
           } else {
-            if (typeof trackPosition === 'number' && !Number.isNaN(trackPosition)) {
-              await waitForMetadata(audioEl);
-              try {
-                audioEl.currentTime = Math.max(0, trackPosition);
-              } catch (_) {}
-            }
             audioEl.pause();
-            updatePlayPauseIcon();
           }
         }, delay);
       });
 
       try {
-        await connectLiveKitRoom();
+        await connectLiveKit();
       } catch (err) {
-        setMicStatusMessage(`Voce non connessa: ${err.message || 'controlla rete/server'}`, true, false);
+        setMicStatus(`Voce non connessa: ${err.message || err}`);
       }
+    });
+
+    document.getElementById('leaveBtn').addEventListener('click', async () => {
+      if (syncTimer) clearTimeout(syncTimer);
+      micEnabled = false;
+      stopVoiceDetector();
+      try { audioEl.pause(); audioEl.volume = FULL_VOLUME; } catch (_) {}
+      for (const [, item] of remoteEls.entries()) {
+        try {
+          item.track.detach(item.el);
+          if (item.el.parentNode) item.el.parentNode.removeChild(item.el);
+        } catch (_) {}
+      }
+      remoteEls.clear();
+      if (lkRoom) { try { await lkRoom.disconnect(); } catch (_) {} lkRoom = null; }
+      if (socket) { try { socket.disconnect(); } catch (_) {} socket = null; }
+      document.getElementById('roomView').style.display = 'none';
+      document.getElementById('lobby').style.display = 'block';
     });
   </script>
 </body>
